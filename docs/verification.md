@@ -47,3 +47,4 @@ sidebar_position: 40
 | Nexus Repository | v08-backup-perms.sh | 驗證：備份檔權限全部為 0600，驗證後以 shred 刪除這份測試備份 | 10.0.0.72 | nexus |
 | Nexus Repository | v09-login-env.sh | 驗證：sudo su - nexus 切換後不需 export，直接可用 systemctl --user 與 podman | 10.0.0.72 | root |
 | Nexus Repository | v10-move-dockerhub-secret.sh | 修正：把操作者誤建在 ops 的 Docker Hub token secret 搬到 nexus 帳號（內容經管線傳遞、不顯示），並刪除 ops 的副本 | 10.0.0.72 | ops |
+| Nexus Repository | v11-remove-docker-proxy.sh | 刪除第 10 章建立的 Docker Hub proxy 設定（儲存庫、harbor-pull 帳號與角色、清除政策、nexus-harbor-pull secret），以便照網頁步驟從頭重建驗證 | 10.0.0.72 | nexus |

@@ -50,10 +50,15 @@ Nexus Repository 日常維運、驗證方式與常見問題。
     入口 https://dockerhub.nexus.example.internal（只供 Harbor 使用，帳號 harbor-pull 唯讀，
     密碼存在 podman secret nexus-harbor-pull）。Docker Hub 帳號與 token 存在 podman secret
     nexus-dockerhub，Nexus 以第 5 章的自訂金鑰加密保存。
-    更換 Docker Hub token（token 到期或外洩時）：以 nexus 帳號用第 10 章第 1 步的 read -rsp 指令
+    更換 Docker Hub token（token 到期或外洩時）：以 nexus 帳號用附錄 E 第 1 步的 read -rsp 指令
     重建 secret（先 podman secret rm nexus-dockerhub），再到 Nexus 管理介面
     Repository → dockerhub-proxy → HTTP Authentication 更新密碼；更新後以 Harbor 的
     registry ping 確認。
+    更換 harbor-pull 密碼：Security → Users → harbor-pull → Change password，依第 10 章第 5 步的
+    步驟13 重建 podman secret nexus-harbor-pull，再在 Harbor 主機重跑 Harbor 手冊第 9 章（會更新
+    registry endpoint 的帳密並 ping）。
+    第 10 章以網頁操作；附錄 E 是同一組設定的 API 版本，nexus/full-run.sh 從零重建時執行附錄 E，
+    再以第 10 章第 6 步驗證結果。
     外網中斷時，已快取的映像檔仍由 Nexus 回應（metadataMaxAge 1440 分鐘內不會向上游確認）。
     從零重跑（nexus/full-run.sh）會刪除 nexus 帳號，腳本先把 nexus-dockerhub 暫存到 .71
     只有 root 可讀的檔案，第 1 章後放回並以 shred 刪除暫存檔（verify/v00a、v00b）。

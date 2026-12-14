@@ -66,7 +66,9 @@ sed -n '/^trivy:/,/^  timeout/p' harbor.yml | grep -v '^ *#'
 
 ## 8. 讓 Harbor 所有元件（core、jobservice、registry…）信任內部 Root CA：prepare 會把 storage_service.ca_bundle 指定的檔案注入各容器的信任清單，
 
+
 第 9 章 Harbor 以 https 連 Nexus（Step CA 簽發的憑證）時才能驗證憑證；儲存後端仍是預設的本機檔案系統
+
 
 ```bash
 grep -q '^storage_service:' harbor.yml || printf '\nstorage_service:\n  ca_bundle: /etc/pki/ca-trust/source/anchors/internal-root-ca.crt\n' >> harbor.yml
@@ -89,7 +91,9 @@ grep -A4 '^log:' harbor.yml
 
 ## 11. 用 docker-compose.override.yml 固定 Harbor 網路的 bridge 名稱為 harbor0，並重新定義對外埠：只開 443 與 IPv4 的 9090，不開 80
 
+
 （Harbor 的 prepare 每次都會重寫 docker-compose.yml 並發布 80:8080，override 檔不會被覆寫；install.sh 執行 docker compose up 時會自動合併）
+
 
 ```bash
 cat > /opt/harbor/docker-compose.override.yml <<'YAML'
@@ -107,8 +111,12 @@ YAML
 
 ## 12. 在安裝前先設好 DOCKER-USER 規則（Docker 發布的埠與容器對外連線都不經過 firewalld zone 規則）：
 
+
 (a) 只允許 10.0.0.0/24 從 ens18 存取 metrics 9090
+
+
 (b) 離線：丟棄 Harbor 網路（harbor0）往外發起的新連線；外部連進 Harbor 的回應封包不受影響
+
 
 ```bash
 firewall-cmd --permanent --direct --add-chain ipv4 filter DOCKER-USER

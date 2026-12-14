@@ -54,7 +54,7 @@ def parse_steps(text):
         num, desc = m.group(1), [m.group(2)]
         i += 1
         while i < len(lines) and re.match(r"^#\s{2,}\S", lines[i]):
-            desc.append(lines[i].lstrip("#").strip())
+            desc.append(lines[i][1:].replace("    ", "", 1) if lines[i].startswith("#    ") else lines[i].lstrip("#").strip())
             i += 1
         code, here = [], None
         while i < len(lines):
@@ -72,16 +72,38 @@ def parse_steps(text):
         items.append((num, desc, "\n".join(code).rstrip()))
     return items
 
+def render_desc(lines):
+    """說明的後續行：「步驟N：…」排成清單，縮排更深的指令行排成程式碼區塊，其餘為段落"""
+    out, code = [], []
+    def flush():
+        if code:
+            out.append("```bash\n" + "\n".join(code) + "\n```")
+            code.clear()
+    for raw in lines:
+        if raw.startswith("  "):
+            code.append(raw.strip())
+            continue
+        flush()
+        d = raw.strip()
+        m = re.match(r"^步驟(\d+)：(.*)$", d)
+        out.append(f"{m.group(1)}. {md_escape(m.group(2))}" if m else "\n" + md_escape(d) + "\n")
+    flush()
+    return "\n".join(out) + "\n"
+
 def md_escape(s):
     return s.replace("<", "&lt;").replace("{", "&#123;").replace("}", "&#125;")
 
 def load_shots():
-    """最新一次 ui-shots 存證的截圖清單：{(頁面, 步驟): [(檔案路徑, 說明)]}"""
-    runs = sorted((SRC / "ui-shots" / "evidence").glob("*/shots/manifest.json"))
+    """截圖清單：{(頁面, 步驟): [(檔案路徑, 說明)]}。同一個步驟取最新一次有拍到它的存證，
+    例如 Nexus 第 10 章第 1–5 步來自實際照網頁點選的 nexus-10-gui 存證，其他步驟來自 capture 存證"""
     shots = {}
-    if runs:
-        for m in json.loads(runs[-1].read_text(encoding="utf-8")):
-            shots.setdefault((m["doc"], str(m["step"])), []).append((runs[-1].parent / m["file"], m["caption"]))
+    for run in sorted((SRC / "ui-shots" / "evidence").glob("*/shots/manifest.json")):
+        if (run.parent / "FAILED").exists():
+            continue
+        latest = {}
+        for m in json.loads(run.read_text(encoding="utf-8")):
+            latest.setdefault((m["doc"], str(m["step"])), []).append((run.parent / m["file"], m["caption"]))
+        shots.update(latest)
     return shots
 
 SHOTS = load_shots()
@@ -97,18 +119,20 @@ def step_page(path, chapter, pos, comp_title, local):
     out = [f"---\ntitle: \"{label} {title}\"\nsidebar_position: {pos}\n---\n",
            f"# {label}　{md_escape(title)}\n",
            f":::info 執行位置\n主機 `{m.get('host','')}`，身分 `{m.get('user','')}`。"
-           f"本頁指令與 {comp_title} 驗證時錄影執行的指令檔相同（`{path.parent.parent.name}/steps/{path.name}`）。\n:::\n"]
+           + (f"本章以網頁操作。編號步驟對應截圖上的紅框「步驟N」；截圖來自驗證時以無頭瀏覽器實際照本章步驟點選建立的錄影存證（`{m['ui']}`），"
+              f"最後一步的指令與錄影執行的指令檔相同（`{path.parent.parent.name}/steps/{path.name}`）。\n:::\n" if m.get("ui") else
+              f"本頁指令與 {comp_title} 驗證時錄影執行的指令檔相同（`{path.parent.parent.name}/steps/{path.name}`）。\n:::\n")]
     for num, desc, code in parse_steps(t):
         out.append(f"## {num}. {md_escape(desc[0])}\n")
         if len(desc) > 1:
-            out.append("\n".join(md_escape(d) for d in desc[1:]) + "\n")
+            out.append(render_desc(desc[1:]))
         if code:
             out.append(f"```bash\n{code}\n```\n")
         for img, cap in SHOTS.get((f"{path.parent.parent.name}/{path.stem}", num), []):
             dest = OUT / path.parent.parent.name / "img" / img.name
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(img, dest)
-            out.append(f"![{md_escape(cap)}](./img/{img.name})\n\n*畫面佐證：{md_escape(cap)}*\n")
+            out.append(f"![{md_escape(cap)}](./img/{img.name})\n\n*{'畫面' if m.get('ui') else '畫面佐證'}：{md_escape(cap)}*\n")
     return clean("\n".join(out))
 
 def text_sections(text):

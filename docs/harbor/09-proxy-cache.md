@@ -30,11 +30,12 @@ api() { curl -sS -K <(sed 's/^/user = "admin:/; s/$/"/' /etc/harbor/secrets/admi
 H=https://harbor.example.internal/api/v2.0
 ```
 
-## 4. 新增 Registry endpoint「nexus-dockerhub」（類型 Docker Registry，網址為 Nexus 的 Docker 入口；已存在則略過）；帳號 harbor-pull 的密碼從 Nexus 主機的 podman secret 經管線讀入組成 JSON，不顯示
+## 4. 新增 Registry endpoint「nexus-dockerhub」（類型 Docker Registry，網址為 Nexus 的 Docker 入口）；已存在則只更新帳密（Nexus 端更換 harbor-pull 密碼後重跑本章即可同步）；密碼從 Nexus 主機的 podman secret 經管線讀入組成 JSON，不顯示
 
 ```bash
 RID=$(api "$H/registries?q=name%3Dnexus-dockerhub" | jq '.[0].id // empty')
 [ -n "$RID" ] || sudo -u ops ssh -n 10.0.0.72 "sudo su - nexus -c 'podman secret inspect --showsecret --format \"{{.SecretData}}\" nexus-harbor-pull'" | sed -n 's/^  password: //p' | base64 -d | jq -R -s '{name:"nexus-dockerhub", type:"docker-registry", url:"https://dockerhub.nexus.example.internal", insecure:false, description:"Docker Hub via Nexus (10.0.0.72)", credential:{type:"basic", access_key:"harbor-pull", access_secret:.}}' | api -o /dev/null -X POST -d @- -w 'create registry: HTTP %{http_code}\n' $H/registries
+[ -z "$RID" ] || sudo -u ops ssh -n 10.0.0.72 "sudo su - nexus -c 'podman secret inspect --showsecret --format \"{{.SecretData}}\" nexus-harbor-pull'" | sed -n 's/^  password: //p' | base64 -d | jq -R -s '{credential_type:"basic", access_key:"harbor-pull", access_secret:.}' | api -o /dev/null -X PUT -d @- -w 'update registry credential: HTTP %{http_code}\n' $H/registries/$RID
 RID=$(api "$H/registries?q=name%3Dnexus-dockerhub" | jq '.[0].id'); echo "registry id=$RID"
 ```
 
@@ -63,7 +64,9 @@ PID=$(api "$H/projects?name=dockerhub" | jq '.[] | select(.name=="dockerhub") | 
 
 ## 7. 保留政策：Harbor 建立 proxy cache 專案時會自動產生一條預設政策（7 天、每天 00:00），改為只保留 14 天內被拉取過的映像檔、每天 03:00 執行（其餘自動刪除）；
 
+
 明確包含沒有 tag 的映像檔（podman 以 GET 拉取時 Harbor 不會補 tag，快取的映像檔可能沒有 tag，也要依拉取時間到期）
+
 
 ```bash
 RET=$(api "$H/projects/$PID/metadatas/retention_id" | jq -r .retention_id); echo "retention id=$RET"
@@ -76,7 +79,9 @@ api -o /dev/null -X PUT -d "{\"id\":$RET,\"algorithm\":\"or\",\"rules\":[{\"disa
 
 ## 8. 垃圾回收（GC）排程：保留政策只刪除映像檔的參照，磁碟空間要等 GC 才真正釋放；每週日 04:00 執行（在每天 03:00 的保留政策之後）；
 
+
 不刪除沒有 tag 的映像檔（delete_untagged=false）：podman 拉取的快取沒有 tag，若開啟會每週把仍在使用的快取清光，沒有 tag 的過期快取交給上一步的保留政策處理（已有排程則更新）
+
 
 ```bash
 GC='{"schedule":{"type":"Custom","cron":"0 0 4 * * 0"},"parameters":{"delete_untagged":false,"workers":1}}'
