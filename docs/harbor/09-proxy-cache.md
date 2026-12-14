@@ -45,6 +45,10 @@ api -o /dev/null -X POST -d "{\"id\":$RID}" -w 'ping registry: HTTP %{http_code}
 api "$H/registries/$RID" | jq -c '{name, type, url, status, insecure, credential: {type: .credential.type, access_key: .credential.access_key}}'
 ```
 
+![Registry endpoint nexus-dockerhub 狀態 Healthy](./img/harbor-09-5-registry.png)
+
+*畫面佐證：Registry endpoint nexus-dockerhub 狀態 Healthy*
+
 ## 6. 建立 Proxy Cache 專案「dockerhub」（私有，指向上面的 endpoint，推入/快取時自動以 Trivy 掃描；已存在則略過），容量上限 30 GiB（.71 可用約 54 GiB；超過上限時新的映像檔無法再快取）
 
 ```bash
@@ -52,6 +56,10 @@ PID=$(api "$H/projects?name=dockerhub" | jq '.[] | select(.name=="dockerhub") | 
 [ -n "$PID" ] || api -o /dev/null -X POST -d "{\"project_name\":\"dockerhub\",\"registry_id\":$RID,\"storage_limit\":32212254720,\"metadata\":{\"public\":\"false\",\"auto_scan\":\"true\"}}" -w 'create project: HTTP %{http_code}\n' $H/projects
 PID=$(api "$H/projects?name=dockerhub" | jq '.[] | select(.name=="dockerhub") | .project_id'); echo "project id=$PID"
 ```
+
+![dockerhub 專案為 Proxy Cache，容量上限 30 GiB](./img/harbor-09-6-project.png)
+
+*畫面佐證：dockerhub 專案為 Proxy Cache，容量上限 30 GiB*
 
 ## 7. 保留政策：Harbor 建立 proxy cache 專案時會自動產生一條預設政策（7 天、每天 00:00），改為只保留 14 天內被拉取過的映像檔、每天 03:00 執行（其餘自動刪除）；
 
@@ -62,6 +70,10 @@ RET=$(api "$H/projects/$PID/metadatas/retention_id" | jq -r .retention_id); echo
 api -o /dev/null -X PUT -d "{\"id\":$RET,\"algorithm\":\"or\",\"rules\":[{\"disabled\":false,\"action\":\"retain\",\"template\":\"nDaysSinceLastPull\",\"params\":{\"nDaysSinceLastPull\":14},\"tag_selectors\":[{\"kind\":\"doublestar\",\"decoration\":\"matches\",\"pattern\":\"**\",\"extras\":\"{\\\"untagged\\\":true}\"}],\"scope_selectors\":{\"repository\":[{\"kind\":\"doublestar\",\"decoration\":\"repoMatches\",\"pattern\":\"**\"}]}}],\"trigger\":{\"kind\":\"Schedule\",\"settings\":{\"cron\":\"0 0 3 * * *\"}},\"scope\":{\"level\":\"project\",\"ref\":$PID}}" -w 'update retention: HTTP %{http_code}\n' $H/retentions/$RET
 ```
 
+![保留政策：保留 14 天內拉取過的映像檔，每天 03:00 執行](./img/harbor-09-7-retention.png)
+
+*畫面佐證：保留政策：保留 14 天內拉取過的映像檔，每天 03:00 執行*
+
 ## 8. 垃圾回收（GC）排程：保留政策只刪除映像檔的參照，磁碟空間要等 GC 才真正釋放；每週日 04:00 執行（在每天 03:00 的保留政策之後）；
 
 不刪除沒有 tag 的映像檔（delete_untagged=false）：podman 拉取的快取沒有 tag，若開啟會每週把仍在使用的快取清光，沒有 tag 的過期快取交給上一步的保留政策處理（已有排程則更新）
@@ -71,6 +83,10 @@ GC='{"schedule":{"type":"Custom","cron":"0 0 4 * * 0"},"parameters":{"delete_unt
 if [ "$(api $H/system/gc/schedule | jq -r '.schedule.type // "None"')" = None ]; then api -o /dev/null -X POST -d "$GC" -w 'create gc schedule: HTTP %{http_code}\n' $H/system/gc/schedule; else api -o /dev/null -X PUT -d "$GC" -w 'update gc schedule: HTTP %{http_code}\n' $H/system/gc/schedule; fi
 ```
 
+![GC 排程與執行紀錄](./img/harbor-09-8-gc.png)
+
+*畫面佐證：GC 排程與執行紀錄*
+
 ## 9. 讀回專案設定、保留政策、GC 排程與容量上限
 
 ```bash
@@ -79,3 +95,7 @@ api "$H/retentions/$RET" | jq -c '{rules: [.rules[] | {action, template, params,
 api $H/system/gc/schedule | jq -c '{schedule: .schedule.cron, parameters: (.job_parameters | fromjson)}'
 api "$H/quotas?reference=project&reference_id=$PID" | jq -c '.[] | {hard, used}'
 ```
+
+![經 proxy cache 快取的映像檔](./img/harbor-09-9-repos.png)
+
+*畫面佐證：經 proxy cache 快取的映像檔*

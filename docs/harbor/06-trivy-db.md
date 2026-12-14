@@ -57,6 +57,10 @@ cat /var/lib/harbor/trivy-adapter/trivy/db/metadata.json; echo
 cat /var/lib/harbor/trivy-adapter/trivy/java-db/metadata.json; echo
 ```
 
+![Trivy 掃描器（離線資料庫）](./img/harbor-06-7-scanner.png)
+
+*畫面佐證：Trivy 掃描器（離線資料庫）*
+
 ## 8. 刪除準備端的下載暫存（保留打包檔以便稽核）
 
 ```bash

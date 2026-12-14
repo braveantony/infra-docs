@@ -1,9 +1,9 @@
 ---
-title: "附錄 C 附錄 C  備份（版本升級前必做）"
+title: "附錄 C 備份（版本升級前必做）"
 sidebar_position: 13
 ---
 
-# 附錄 C　附錄 C  備份（版本升級前必做）
+# 附錄 C　備份（版本升級前必做）
 
 :::info 執行位置
 主機 `10.0.0.72`，身分 `nexus`。本頁指令與 Nexus Repository 驗證時錄影執行的指令檔相同（`nexus/steps/92-backup.sh`）。

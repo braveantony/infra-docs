@@ -1,9 +1,9 @@
 ---
-title: "附錄 B 附錄 B  修改 ca.json（參考做法：不重啟，送 SIGHUP 重新載入）"
+title: "附錄 B 修改 ca.json（參考做法：不重啟，送 SIGHUP 重新載入）"
 sidebar_position: 5
 ---
 
-# 附錄 B　附錄 B  修改 ca.json（參考做法：不重啟，送 SIGHUP 重新載入）
+# 附錄 B　修改 ca.json（參考做法：不重啟，送 SIGHUP 重新載入）
 
 :::info 執行位置
 主機 `10.0.0.3`，身分 `stepca`。本頁指令與 Step CA 驗證時錄影執行的指令檔相同（`stepca/steps/91-config-change-sighup.sh`）。

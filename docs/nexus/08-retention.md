@@ -34,11 +34,19 @@ A -H 'Content-Type: application/json' -X PUT -d "{\"path\":\"default\",\"softQuo
 A $U/service/rest/v1/blobstores/default/quota-status
 ```
 
+![blob store default 的 soft quota 為 40 GiB](./img/nexus-08-3-blobstore.png)
+
+*畫面佐證：blob store default 的 soft quota 為 40 GiB*
+
 ## 4. 建立清除政策 raw-90d-unused：刪除超過 90 天沒有被下載的元件（此為 Nexus 內部管理 API，公開 API 尚未提供）
 
 ```bash
 A -H 'Content-Type: application/json' -X POST -d '{"name":"raw-90d-unused","format":"raw","notes":"components not downloaded for 90 days","criteriaLastDownloaded":90}' -w '\ncleanup policy: HTTP %{http_code}\n' $U/service/rest/internal/cleanup-policies
 ```
+
+![清除政策列表](./img/nexus-08-4-cleanup.png)
+
+*畫面佐證：清除政策列表*
 
 ## 5. 建立每週日 03:00（UTC+8）執行的 compact blob store 排程，實際釋放被刪除元件佔用的磁碟空間
 
@@ -49,6 +57,10 @@ JSON
 A -H 'Content-Type: application/json' -X POST -d @$HOME/task.json -o /dev/null -w 'compact task: HTTP %{http_code}\n' $U/service/rest/v1/tasks
 rm -f ~/task.json
 ```
+
+![每週 compact blob store 排程](./img/nexus-08-5-tasks.png)
+
+*畫面佐證：每週 compact blob store 排程*
 
 ## 6. 讀回確認：排程的類型、頻率與下次執行時間
 

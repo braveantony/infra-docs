@@ -131,6 +131,10 @@ for i in $(seq 1 36); do grep -q -e Restarting -e starting <<<"$(docker compose 
 docker compose ps --format 'table {{.Name}}\t{{.Status}}'
 ```
 
+![安裝完成後登入 Harbor](./img/harbor-05-14-projects.png)
+
+*畫面佐證：安裝完成後登入 Harbor*
+
 ## 15. 確認 Harbor 網路的 bridge 為 harbor0，proxy 只發布 443 與 9090
 
 ```bash

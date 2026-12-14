@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """由 Infra repo 中實際驗證過的指令檔與手冊產生 Docusaurus 文件，並遮蔽內部資訊。
 用法: python3 -I tools/gen.py <Infra repo 路徑>"""
-import json, re, sys, pathlib
+import json, re, shutil, sys, pathlib
 
 SRC = pathlib.Path(sys.argv[1])
 OUT = pathlib.Path(__file__).resolve().parent.parent / "docs"
@@ -75,6 +75,17 @@ def parse_steps(text):
 def md_escape(s):
     return s.replace("<", "&lt;").replace("{", "&#123;").replace("}", "&#125;")
 
+def load_shots():
+    """最新一次 ui-shots 存證的截圖清單：{(頁面, 步驟): [(檔案路徑, 說明)]}"""
+    runs = sorted((SRC / "ui-shots" / "evidence").glob("*/shots/manifest.json"))
+    shots = {}
+    if runs:
+        for m in json.loads(runs[-1].read_text(encoding="utf-8")):
+            shots.setdefault((m["doc"], str(m["step"])), []).append((runs[-1].parent / m["file"], m["caption"]))
+    return shots
+
+SHOTS = load_shots()
+
 def step_page(path, chapter, pos, comp_title, local):
     t = path.read_text(encoding="utf-8")
     m = meta(t.splitlines())
@@ -82,6 +93,7 @@ def step_page(path, chapter, pos, comp_title, local):
         m["host"] = local
     title = m.get("title", path.stem)
     label = f"第 {chapter} 章" if chapter.isdigit() else f"附錄 {chapter}"
+    title = re.sub(r"^附錄 [A-Z]\s*", "", title)
     out = [f"---\ntitle: \"{label} {title}\"\nsidebar_position: {pos}\n---\n",
            f"# {label}　{md_escape(title)}\n",
            f":::info 執行位置\n主機 `{m.get('host','')}`，身分 `{m.get('user','')}`。"
@@ -92,6 +104,11 @@ def step_page(path, chapter, pos, comp_title, local):
             out.append("\n".join(md_escape(d) for d in desc[1:]) + "\n")
         if code:
             out.append(f"```bash\n{code}\n```\n")
+        for img, cap in SHOTS.get((f"{path.parent.parent.name}/{path.stem}", num), []):
+            dest = OUT / path.parent.parent.name / "img" / img.name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(img, dest)
+            out.append(f"![{md_escape(cap)}](./img/{img.name})\n\n*畫面佐證：{md_escape(cap)}*\n")
     return clean("\n".join(out))
 
 def text_sections(text):
@@ -156,7 +173,7 @@ def main():
     bad = [str(p) for p in OUT.rglob("*.md*") if LEAK.search(p.read_text(encoding="utf-8"))]
     if bad:
         sys.exit("LEAK: internal identifiers remain in " + ", ".join(bad))
-    print(f"generated {sum(1 for _ in OUT.rglob('*.md'))} pages, no internal identifiers")
+    print(f"generated {sum(1 for _ in OUT.rglob('*.md'))} pages and {sum(1 for _ in OUT.rglob('img/*.png'))} screenshots, no internal identifiers")
 
 if __name__ == "__main__":
     main()

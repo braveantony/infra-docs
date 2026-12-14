@@ -1,9 +1,9 @@
 ---
-title: "附錄 C 附錄 C  備份（版本升級前必做）"
+title: "附錄 C 備份（版本升級前必做）"
 sidebar_position: 6
 ---
 
-# 附錄 C　附錄 C  備份（版本升級前必做）
+# 附錄 C　備份（版本升級前必做）
 
 :::info 執行位置
 主機 `10.0.0.3`，身分 `stepca`。本頁指令與 Step CA 驗證時錄影執行的指令檔相同（`stepca/steps/92-backup.sh`）。
