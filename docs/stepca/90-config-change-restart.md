@@ -1,9 +1,9 @@
 ---
-title: "附錄 A 附錄 A  修改 ca.json（標準做法：改 ConfigMap 後重啟）"
+title: "附錄 A 修改 ca.json（標準做法：改 ConfigMap 後重啟）"
 sidebar_position: 4
 ---
 
-# 附錄 A　附錄 A  修改 ca.json（標準做法：改 ConfigMap 後重啟）
+# 附錄 A　修改 ca.json（標準做法：改 ConfigMap 後重啟）
 
 :::info 執行位置
 主機 `10.0.0.3`，身分 `stepca`。本頁指令與 Step CA 驗證時錄影執行的指令檔相同（`stepca/steps/90-config-change-restart.sh`）。

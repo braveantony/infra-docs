@@ -11,3 +11,7 @@
 }
 .mermaid-overlay svg { width: min(96vw, 1400px); height: auto; max-width: none; }
 body.mermaid-zoom-open { overflow: hidden; }
+
+/* 文件中的截圖：加框線，點一下全螢幕原尺寸檢視 */
+.markdown img { cursor: zoom-in; border: 1px solid var(--ifm-color-emphasis-300); border-radius: 4px; width: 100%; max-height: 720px; object-fit: cover; object-position: top; }
+.mermaid-overlay img.zoomed-shot { max-width: 100%; height: auto; border: 0; }

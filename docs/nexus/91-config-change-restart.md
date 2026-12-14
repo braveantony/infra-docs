@@ -1,9 +1,9 @@
 ---
-title: "附錄 B 附錄 B  修改 Nexus 主設定（ConfigMap），須重啟服務才生效"
+title: "附錄 B 修改 Nexus 主設定（ConfigMap），須重啟服務才生效"
 sidebar_position: 12
 ---
 
-# 附錄 B　附錄 B  修改 Nexus 主設定（ConfigMap），須重啟服務才生效
+# 附錄 B　修改 Nexus 主設定（ConfigMap），須重啟服務才生效
 
 :::info 執行位置
 主機 `10.0.0.72`，身分 `nexus`。本頁指令與 Nexus Repository 驗證時錄影執行的指令檔相同（`nexus/steps/91-config-change-restart.sh`）。

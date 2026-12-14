@@ -28,6 +28,10 @@ podman secret inspect --showsecret --format '{{.SecretData}}' nexus-dockerhub | 
 A -o /dev/null -H 'Content-Type: application/json' -X POST -d '{"name":"docker-90d-unused","format":"docker","notes":"docker components not downloaded for 90 days","criteriaLastDownloaded":90}' -w 'cleanup policy: HTTP %{http_code}\n' $U/service/rest/internal/cleanup-policies
 ```
 
+![清除政策 docker-90d-unused](./img/nexus-10-2-cleanup.png)
+
+*畫面佐證：清除政策 docker-90d-unused*
+
 ## 3. 建立 Docker Hub proxy 儲存庫 dockerhub-proxy：上游 https://registry-1.docker.io，用 Docker Hub 帳號登入（避免匿名拉取次數限制），
 
 connector 開在 8082（只在 Pod 內，由 nginx 的 dockerhub.nexus.example.internal 站台轉入），強制帳密驗證、關閉 v1 API；
@@ -36,6 +40,10 @@ connector 開在 8082（只在 Pod 內，由 nginx 的 dockerhub.nexus.example.i
 ```bash
 { podman secret inspect --showsecret --format '{{.SecretData}}' nexus-dockerhub | sed -n 's/^  username: //p' | base64 -d; echo; podman secret inspect --showsecret --format '{{.SecretData}}' nexus-dockerhub | sed -n 's/^  token: //p' | base64 -d; } | jq -R -s 'split("\n") as $c | {name:"dockerhub-proxy", online:true, storage:{blobStoreName:"default", strictContentTypeValidation:true}, cleanup:{policyNames:["docker-90d-unused"]}, proxy:{remoteUrl:"https://registry-1.docker.io", contentMaxAge:1440, metadataMaxAge:1440}, negativeCache:{enabled:true, timeToLive:1440}, httpClient:{blocked:false, autoBlock:true, authentication:{type:"username", username:$c[0], password:$c[1]}}, docker:{v1Enabled:false, forceBasicAuth:true, httpPort:8082}, dockerProxy:{indexType:"HUB"}}' | A -o /dev/null -H 'Content-Type: application/json' -X POST -d @- -w 'docker proxy: HTTP %{http_code}\n' $U/service/rest/v1/repositories/docker/proxy
 ```
+
+![dockerhub-proxy 儲存庫設定（上游、Docker connector 8082、強制驗證、Docker Hub 帳號；密碼欄不顯示內容）](./img/nexus-10-3-proxy.png)
+
+*畫面佐證：dockerhub-proxy 儲存庫設定（上游、Docker connector 8082、強制驗證、Docker Hub 帳號；密碼欄不顯示內容）*
 
 ## 4. 建立唯讀角色與 Harbor 專用帳號 harbor-pull（只能讀取與瀏覽 dockerhub-proxy）；密碼亂數產生，存成 podman secret「nexus-harbor-pull」，不顯示
 
@@ -47,12 +55,24 @@ printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: nexus-harbor-pull\ndata
 unset P
 ```
 
+![角色 harbor-pull-role 只有 dockerhub-proxy 的讀取與瀏覽權限](./img/nexus-10-4-role.png)
+
+*畫面佐證：角色 harbor-pull-role 只有 dockerhub-proxy 的讀取與瀏覽權限*
+
+![帳號 harbor-pull](./img/nexus-10-4-user.png)
+
+*畫面佐證：帳號 harbor-pull*
+
 ## 5. 讀回設定：儲存庫（Nexus 不會回傳上游密碼）、角色與使用者
 
 ```bash
 A $U/service/rest/v1/repositories/docker/proxy/dockerhub-proxy | jq -c '{name, online, url, proxy: .proxy.remoteUrl, auth: .httpClient.authentication | {type, username: (.username|length|tostring + " chars")}, docker, cleanup}'
 A $U/service/rest/v1/security/users?userId=harbor-pull | jq -c '.[] | {userId, status, roles}'
 ```
+
+![儲存庫列表](./img/nexus-10-5-repos.png)
+
+*畫面佐證：儲存庫列表*
 
 ## 6. 驗證入口：Pod 內 connector 8082 有回應；經 https://dockerhub.nexus.example.internal 匿名存取必須 401，harbor-pull 帳號存取 /v2/ 必須 200
 
@@ -62,3 +82,7 @@ curl -s --cacert ~/root_ca.crt -o /dev/null -w 'anonymous /v2/: HTTP %{http_code
 H=$(curl -s -K <(printf 'user = "harbor-pull:%s"\n' "$(podman secret inspect --showsecret --format '{{.SecretData}}' nexus-harbor-pull | sed -n 's/^  password: //p' | base64 -d)") --cacert ~/root_ca.crt -o /dev/null -w '%{http_code}' https://dockerhub.nexus.example.internal/v2/); echo "harbor-pull /v2/: HTTP $H"
 [ "$H" = 200 ] && echo "PASS: Docker endpoint requires auth and accepts the harbor-pull account"
 ```
+
+![Harbor 拉取後，dockerhub-proxy 已快取的映像檔](./img/nexus-10-6-browse.png)
+
+*畫面佐證：Harbor 拉取後，dockerhub-proxy 已快取的映像檔*

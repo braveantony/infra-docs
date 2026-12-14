@@ -56,3 +56,7 @@ A() { curl -s -K <(printf 'user = "admin:%s"\n' "$(podman secret inspect --shows
 A -H 'Content-Type: application/json' -X PUT -d '{"enabled":false,"userId":"anonymous","realmName":"NexusAuthorizingRealm"}' -w 'anonymous disable: HTTP %{http_code}\n' $U/service/rest/v1/security/anonymous
 A $U/service/rest/v1/security/anonymous
 ```
+
+![匿名存取已關閉](./img/nexus-07-6-anonymous.png)
+
+*畫面佐證：匿名存取已關閉*

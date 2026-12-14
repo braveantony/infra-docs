@@ -23,6 +23,10 @@ A() { curl -s -K <(printf 'user = "admin:%s"\n' "$(podman secret inspect --shows
 A -H 'Content-Type: application/json' -X POST -d '{"name":"raw-hosted","online":true,"storage":{"blobStoreName":"default","strictContentTypeValidation":false,"writePolicy":"ALLOW"},"cleanup":{"policyNames":["raw-90d-unused"]}}' -w 'create repo: HTTP %{http_code}\n' $U/service/rest/v1/repositories/raw/hosted
 ```
 
+![raw-hosted 儲存庫設定（套用 90 天清除政策）](./img/nexus-09-2-raw.png)
+
+*畫面佐證：raw-hosted 儲存庫設定（套用 90 天清除政策）*
+
 ## 3. 讀回確認儲存庫設定與清除政策已套用
 
 ```bash

@@ -28,33 +28,35 @@ sidebar_position: 2
 
 ## 元件與連線
 
-:::tip 看不清楚圖時
-點一下圖可以全螢幕放大並捲動查看；再點一下或按 Esc 關閉。
-:::
+三台主機之間有兩條獨立的連線：憑證續簽，以及經由 Nexus 上網。下面分成兩張圖說明。點一下圖可以全螢幕放大，再點一下或按 Esc 關閉。
+
+### 憑證自動續簽
 
 ```mermaid
 flowchart TB
-  client["用戶端<br/>podman / docker"]
-  subgraph H["Harbor 主機　10.0.0.71（Docker）"]
+  stepca["Step CA :9000<br/>10.0.0.3"]
+  subgraph H["Harbor 主機 10.0.0.71"]
     direction TB
-    hnginx["nginx :443"] --> core["core / registry"]
-    core --> trivy["trivy-adapter<br/>離線漏洞資料庫"]
-    timer["cert-renewer timer<br/>每 5 分鐘檢查"]
+    timer["systemd timer<br/>每 5 分鐘檢查"] --> renew1["step ca renew"]
+    renew1 --> hook["hook：複製憑證"]
+    hook --> hnginx["nginx -s reload"]
   end
-  subgraph N["Nexus 主機　10.0.0.72（rootless Podman，一個 Pod）"]
+  subgraph N["Nexus Pod 10.0.0.72"]
     direction TB
-    nnginx["nginx :443"] --> nexus["nexus<br/>:8081 網頁　:8082 Docker"]
-    step["step sidecar<br/>renew --daemon"]
+    sidecar["step sidecar<br/>renew --daemon"] --> nnginx["nginx<br/>收到 SIGHUP 重新載入"]
   end
-  subgraph CA["CA 主機　10.0.0.3（rootless Podman）"]
-    stepca["step-ca :9000"]
-  end
-  hub[("Docker Hub")]
-  client -- "pull / push" --> hnginx
-  core -- "只放行到 Nexus 443" --> nnginx
-  nexus -- "HTTPS + Docker Hub token" --> hub
-  timer -. "續簽憑證（mTLS）" .-> stepca
-  step -. "續簽憑證（mTLS）" .-> stepca
+  renew1 -- "mTLS 續簽" --> stepca
+  sidecar -- "mTLS 續簽" --> stepca
+```
+
+### 透過 Nexus 上網
+
+```mermaid
+flowchart TB
+  client["用戶端"] --> harbor["Harbor（10.0.0.71）<br/>dockerhub 專案"]
+  harbor -- "只放行到 Nexus 443" --> nexus["Nexus（10.0.0.72）<br/>dockerhub-proxy"]
+  harbor -. "其他對外連線一律丟棄" .-x internet(("網際網路"))
+  nexus -- "Docker Hub 帳號與 token" --> hub[("Docker Hub")]
 ```
 
 | 主機 | 對外開放 | 可以主動連線到 |

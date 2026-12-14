@@ -1,9 +1,9 @@
 ---
-title: "附錄 D 附錄 D  從備份還原（主機重建或資料毀損時）"
+title: "附錄 D 從備份還原（主機重建或資料毀損時）"
 sidebar_position: 14
 ---
 
-# 附錄 D　附錄 D  從備份還原（主機重建或資料毀損時）
+# 附錄 D　從備份還原（主機重建或資料毀損時）
 
 :::info 執行位置
 主機 `10.0.0.72`，身分 `nexus`。本頁指令與 Nexus Repository 驗證時錄影執行的指令檔相同（`nexus/steps/93-restore.sh`）。
