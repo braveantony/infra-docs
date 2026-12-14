@@ -36,8 +36,12 @@ podman unshare ls -ln "$D" "$D/etc"
 
 ## 4. 產生 Nexus 的 secret 加密金鑰（Nexus 用它加密存進資料庫的 proxy 帳密、LDAP、SMTP 等密碼；不設定則使用每套 Nexus 都相同的公開預設金鑰，健康檢查顯示 Default Secret Encryption Key: Unhealthy）
 
+
 金鑰檔為 JSON（active 指定使用中的金鑰 id），存成 podman secret「nexus-secrets-key」，經管線傳遞、不落地也不顯示；已存在時不重新產生（換掉金鑰會讓既有加密資料無法解開）
+
+
 Nexus 第一次啟動時就帶著這把金鑰，就不需要另外執行 re-encrypt；之後每次啟動都需要它，備份必須包含它（附錄 C）
+
 
 ```bash
 podman secret exists nexus-secrets-key || { K=$(head -c 32 /dev/urandom | base64 -w0); printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: nexus-secrets-key\ndata:\n  nexus-secrets.json: %s\n' "$(printf '{"active":"nexus-key-1","keys":[{"id":"nexus-key-1","key":"%s"}]}' "$K" | base64 -w0)" | podman kube play -; unset K; }
@@ -81,7 +85,9 @@ YAML
 
 ## 7. 建立 nginx 站台設定的 ConfigMap（經常變動，獨立 volume，可不重啟套用）：TLS 憑證路徑、上傳大小上限與反向代理到 127.0.0.1:8081；
 
+
 第二個站台 dockerhub.nexus.example.internal 轉到 Docker Hub proxy 的 connector 127.0.0.1:8082（第 10 章建立；Docker client 要求 /v2/ 在網址根目錄，所以用獨立主機名稱）
+
 
 ```bash
 cat > ~/.config/containers/systemd/nexus-nginx-site.yaml <<'YAML'

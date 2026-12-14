@@ -32,7 +32,9 @@ for v in nexus-data nexus-tls nexus-step; do podman volume exists $v || podman v
 
 ## 4. podman volume import 只還原 volume 內檔案的擁有者，volume 根目錄仍屬容器內 root（0:0）：改回容器內執行身分，否則 step 無法在 /tls 寫入續簽後的憑證
 
+
 （nexus-data 為 200（Nexus），nexus-tls 與 nexus-step 為 1000（nginx 與 step）；只改根目錄，不用 -R，保留匯入的檔案擁有者）
+
 
 ```bash
 podman unshare chown 200:200 "$(podman volume inspect nexus-data --format '{{.Mountpoint}}')"
