@@ -69,7 +69,10 @@ def parse_steps(text):
             elif l.strip() == here:
                 here = None
             i += 1
-        items.append((num, desc, "\n".join(code).rstrip()))
+        # 指令下方的「#    - 參數：說明」是參數說明，另外排成清單，不放進程式碼區塊
+        params = [re.sub(r"^#\s+- ", "", l) for l in code if re.match(r"^#\s+- ", l)]
+        code = [l for l in code if not re.match(r"^#\s+- ", l)]
+        items.append((num, desc, "\n".join(code).rstrip(), params))
     return items
 
 def render_desc(lines):
@@ -89,6 +92,14 @@ def render_desc(lines):
         out.append(f"{m.group(1)}. {md_escape(m.group(2))}" if m else "\n" + md_escape(d) + "\n")
     flush()
     return "\n".join(out) + "\n"
+
+def md_inline(s):
+    """參數說明：`反引號` 內保留原樣（行內程式碼），其餘依 MDX 規則跳脫"""
+    # 網址後面緊接全形標點時，自動連結會把標點與後面的文字一起吃進連結，所以網址一律以行內程式碼呈現
+    s = "".join(x if x.startswith("`") else re.sub(r"https?://[A-Za-z0-9._~:/?#@!$&'*+,;=%-]+", lambda m: f"`{m.group(0)}`", x)
+                for x in re.split(r"(`[^`]*`)", s))
+    parts = re.split(r"(`[^`]*`)", s)
+    return "".join(x if x.startswith("`") and x.endswith("`") and len(x) > 1 else md_escape(x) for x in parts)
 
 def md_escape(s):
     return s.replace("<", "&lt;").replace("{", "&#123;").replace("}", "&#125;")
@@ -122,12 +133,14 @@ def step_page(path, chapter, pos, comp_title, local):
            + (f"本章以網頁操作。編號步驟對應截圖上的紅框「步驟N」；截圖來自驗證時以無頭瀏覽器實際照本章步驟點選建立的錄影存證（`{m['ui']}`），"
               f"最後一步的指令與錄影執行的指令檔相同（`{path.parent.parent.name}/steps/{path.name}`）。\n:::\n" if m.get("ui") else
               f"本頁指令與 {comp_title} 驗證時錄影執行的指令檔相同（`{path.parent.parent.name}/steps/{path.name}`）。\n:::\n")]
-    for num, desc, code in parse_steps(t):
+    for num, desc, code, params in parse_steps(t):
         out.append(f"## {num}. {md_escape(desc[0])}\n")
         if len(desc) > 1:
             out.append(render_desc(desc[1:]))
         if code:
             out.append(f"```bash\n{code}\n```\n")
+        if params:
+            out.append("\n".join(f"- {md_inline(x)}" for x in params) + "\n")
         for img, cap in SHOTS.get((f"{path.parent.parent.name}/{path.stem}", num), []):
             dest = OUT / path.parent.parent.name / "img" / img.name
             dest.parent.mkdir(parents=True, exist_ok=True)

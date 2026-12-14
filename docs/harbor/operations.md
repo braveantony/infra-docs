@@ -122,15 +122,23 @@ Root CA 檔案可從 Harbor 主機取得：/etc/pki/ca-trust/source/anchors/inte
   原因  啟動順序，nginx 啟動時 jobservice 尚未就緒
   處理  不需處理，約 30 秒內全部轉為 healthy
 
-  症狀  Harbor 第 9 章建立保留政策回 400
+  症狀  Harbor 附錄 A 以 API 建立保留政策回 400
   原因  建立 proxy cache 專案時，Harbor 已自動產生一條預設保留政策（7 天）
-  處理  以專案的 retention_id 改用 PUT 更新該政策（第 9 章）
+  處理  以專案的 retention_id 改用 PUT 更新該政策（附錄 A）；網頁操作則是編輯既有規則（第 9 章第 7 步）
 
   症狀  podman 經 proxy cache 拉取後，Harbor 的映像檔沒有 tag，且幾分鐘後才出現 manifest list
   原因  Harbor 只在收到 HEAD 請求時補 tag（Docker client 會送，podman 不會）；多平台的
         manifest list 會等其他平台約 400 秒後，只保留已快取的平台另存一份
   處理  不需處理，拉取不受影響；GC 不可開啟「刪除沒有 tag 的映像檔」，否則每週會清掉
         仍在使用的快取（第 9 章），沒有 tag 的過期快取由保留政策依拉取時間刪除
+
+  症狀  刪除 proxy cache 專案後以同名重建，拉取正常，但 Harbor 只存了單一平台的 manifest，
+        等多久都沒有 manifest list
+  原因  Harbor 把上游的 manifest list 快取在 Redis（cache:manifestlist:<專案>/<repo>:<digest>，
+        保留 7 天），刪除專案不會清除；同名專案重建後直接用舊快取回應，不再存成 artifact
+  處理  拉取不受影響。要恢復原本行為就清除這些 key：
+          docker exec redis redis-cli -n 0 --scan --pattern 'cache:manifestlist:dockerhub/*'
+        逐一以 redis-cli del 刪除（harbor/verify/v11-remove-proxy-cache.sh 第 3 步）
 
   症狀  Harbor 與 Nexus 之間斷線時，podman 以 tag 拉取已快取的映像檔仍失敗
   原因  上游不可用時 Harbor 只用有 tag 的本機快取，podman 拉取的快取沒有 tag

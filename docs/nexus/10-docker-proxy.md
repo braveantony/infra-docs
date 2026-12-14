@@ -9,7 +9,10 @@ sidebar_position: 10
 主機 `10.0.0.72`，身分 `nexus`。本章以網頁操作。編號步驟對應截圖上的紅框「步驟N」；截圖來自驗證時以無頭瀏覽器實際照本章步驟點選建立的錄影存證（`ui-shots/nexus-10-gui.js`），最後一步的指令與錄影執行的指令檔相同（`nexus/steps/10-docker-proxy.sh`）。
 :::
 
-## 1. 準備 Docker Hub 帳號與 Personal Access Token（權限 Public Repo Read-only），用瀏覽器開啟 https://nexus.example.internal 以 admin 登入，進入管理介面。
+## 1. 以 admin 登入 Nexus 網頁並進入管理介面
+
+
+事前準備 Docker Hub 帳號與 Personal Access Token（權限 Public Repo Read-only）；用瀏覽器開啟 https://nexus.example.internal。
 
 
 本章以 Classic UI 操作：Nexus 3.99 登入後預設的新版介面（Nexus One UI）仍是預覽版，表單欄位不同。
@@ -41,7 +44,10 @@ sidebar_position: 10
 
 *畫面：進入管理介面*
 
-## 2. 建立 Docker 專用的清除政策 docker-90d-unused：90 天沒有被下載的元件刪除（容量上限由第 8 章 blob store 40 GiB soft quota 共同管制）。
+## 2. 建立 Docker 專用的清除政策，刪除長期沒有被下載的映像檔
+
+
+政策名稱 docker-90d-unused：90 天沒有被下載的元件刪除（容量上限由第 8 章 blob store 40 GiB soft quota 共同管制）。
 
 1. 左側選單 Repository 底下點 Cleanup Policies
 2. 按 Create Cleanup Policy
@@ -60,7 +66,10 @@ sidebar_position: 10
 
 *畫面：清除政策 docker-90d-unused：90 天沒有被下載就刪除*
 
-## 3. 建立 Docker Hub proxy 儲存庫 dockerhub-proxy：上游 Docker Hub，用 Docker Hub 帳號登入（避免匿名拉取次數限制）；
+## 3. 建立 Docker Hub proxy 儲存庫，讓 Harbor 經由 Nexus 拉取 Docker Hub 映像檔
+
+
+儲存庫 dockerhub-proxy：上游 Docker Hub，用 Docker Hub 帳號登入（避免匿名拉取次數限制）；
 
 
 connector 開在 8082（只在 Pod 內，由 nginx 的 dockerhub.nexus.example.internal 站台轉入），強制帳密驗證、關閉 v1 API。
@@ -113,7 +122,10 @@ connector 開在 8082（只在 Pod 內，由 nginx 的 dockerhub.nexus.example.i
 
 *畫面：dockerhub-proxy：以 Docker Hub 帳號登入上游（密碼欄只顯示圓點）*
 
-## 4. 建立唯讀角色 harbor-pull-role：只能讀取與瀏覽 dockerhub-proxy。
+## 4. 建立只能讀取 Docker Hub proxy 的角色
+
+
+角色 harbor-pull-role：只能讀取與瀏覽 dockerhub-proxy。
 
 1. 左側選單 Security 底下點 Roles
 2. 按 Create Role
@@ -144,7 +156,10 @@ connector 開在 8082（只在 Pod 內，由 nginx 的 dockerhub.nexus.example.i
 
 *畫面：儲存角色*
 
-## 5. 建立 Harbor 專用帳號 harbor-pull（只有 harbor-pull-role），密碼存成 podman secret「nexus-harbor-pull」供 Harbor 第 9 章讀取。
+## 5. 建立 Harbor 專用的唯讀帳號，並保存密碼供 Harbor 使用
+
+
+帳號 harbor-pull（只有 harbor-pull-role），密碼存成 podman secret「nexus-harbor-pull」供 Harbor 第 9 章讀取。
 
 1. 左側選單 Security 底下點 Users
 2. 按 Create local user
@@ -172,11 +187,7 @@ printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: nexus-harbor-pull\ndata
 
 *畫面：Harbor 專用帳號 harbor-pull（密碼欄只顯示圓點）*
 
-## 6. 驗證網頁操作的結果：讀回清除政策、儲存庫（Nexus 不會回傳上游密碼）、角色與帳號，逐項比對前 5 步的設定；
-
-
-再確認入口：Pod 內 connector 8082 有回應，經 https://dockerhub.nexus.example.internal 匿名存取必須 401，harbor-pull 存取 /v2/ 必須 200
-
+## 6. 驗證網頁操作的結果與 Docker 入口的存取控制
 
 ```bash
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
@@ -196,6 +207,18 @@ AN=$(curl -s --cacert ~/root_ca.crt -o /dev/null -w '%{http_code}' https://docke
 H=$(curl -s -K <(printf 'user = "harbor-pull:%s"\n' "$(podman secret inspect --showsecret --format '{{.SecretData}}' nexus-harbor-pull | sed -n 's/^  password: //p' | base64 -d)") --cacert ~/root_ca.crt -o /dev/null -w '%{http_code}' https://dockerhub.nexus.example.internal/v2/); echo "harbor-pull /v2/: HTTP $H"
 [ "$AN" = 401 ] && [ "$H" = 200 ] && echo "PASS: Docker endpoint requires auth and accepts the harbor-pull account"
 ```
+
+- `export XDG_RUNTIME_DIR=/run/user/$(id -u)`：systemd user 環境變數，podman 與 systemctl --user 需要
+- `A()`：API 呼叫函式；`curl -K <(...)` 從 process substitution 讀入 `user = "admin:<密碼>"` 設定，密碼取自 podman secret「nexus-admin」，不出現在指令列或畫面
+- `jq -e`：條件不成立時回傳非 0，就不會印出 PASS；清除政策、儲存庫、角色與帳號四項讀回後，逐項比對前 5 步的網頁設定
+- `cleanup-policies/docker-90d-unused`：清除政策的格式為 docker、天數為 90
+- `repositories/docker/proxy/dockerhub-proxy`：讀回儲存庫設定（Nexus 不會回傳上游密碼，帳號只顯示長度），比對上游 `https://registry-1.docker.io`、`contentMaxAge`/`metadataMaxAge` 1440、帳密驗證、`autoBlock`、`httpPort` 8082、`forceBasicAuth`、v1 API 關閉、`indexType` HUB、blob store default 與清除政策
+- `security/roles/harbor-pull-role`：權限只有 dockerhub-proxy 的 read 與 browse，沒有繼承其他角色
+- `security/users?userId=harbor-pull`：帳號為 active，且只有 harbor-pull-role
+- `awk '/^  password: /{...}'`：只印出 secret「nexus-harbor-pull」密碼的 base64 長度，確認 secret 存在而不顯示內容
+- `podman exec nexus-nginx wget -q -S -O /dev/null http://127.0.0.1:8082/v2/`：從 Pod 內確認 connector 8082 有回應，只印第一行狀態
+- `AN=$(curl ... https://dockerhub.nexus.example.internal/v2/)`：經 nginx 的 Docker 入口匿名存取，必須 401
+- `H=$(curl -s -K <(printf 'user = "harbor-pull:%s"\n' ...))`：用 harbor-pull 帳密存取 /v2/，必須 200；密碼取自 secret，不出現在指令列
 
 ![Harbor 拉取後，dockerhub-proxy 已快取的映像檔（第 10 章其他步驟的畫面由 nexus-10-gui.js 實際點選時截取）](./img/nexus-10-6-browse.png)
 

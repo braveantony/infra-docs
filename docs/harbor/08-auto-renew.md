@@ -9,7 +9,7 @@ sidebar_position: 8
 主機 `10.0.0.71`，身分 `root`。本頁指令與 Harbor 驗證時錄影執行的指令檔相同（`harbor/steps/08-auto-renew.sh`）。
 :::
 
-## 1. 建立換證後的 hook：把新憑證複製到 Harbor 的憑證目錄，並讓 nginx 重新載入（不中斷連線）
+## 1. 建立換證後讓 Harbor 套用新憑證的 hook
 
 ```bash
 cat > /usr/local/sbin/harbor-cert-reload <<'SH'
@@ -23,7 +23,13 @@ SH
 chmod 0755 /usr/local/sbin/harbor-cert-reload
 ```
 
-## 2. 建立續簽服務 cert-renewer@.service：效期剩不到 1/3 才續簽（ExecCondition），續簽成功後執行 hook
+- `/usr/local/sbin/harbor-cert-reload`：hook 路徑，名稱對應下一步的 `%i-cert-reload`
+- `set -euo pipefail`：任何一步失敗就中止
+- `install -m 0600 -o 10000 -g 10000 ... /var/lib/harbor/secret/cert/`：把新憑證與私鑰複製到 Harbor 的憑證目錄，擁有者為 Harbor 容器的 UID 10000
+- `docker exec nginx nginx -s reload`：讓 nginx 重新載入憑證，不中斷連線
+- `logger -t harbor-cert-reload`：把新憑證的序號與到期時間寫入 journal
+
+## 2. 建立憑證續簽服務
 
 ```bash
 cat > /etc/systemd/system/cert-renewer@.service <<'UNIT'
@@ -42,7 +48,14 @@ ExecStartPost=/usr/local/sbin/%i-cert-reload
 UNIT
 ```
 
-## 3. 建立計時器 cert-renewer@.timer：每 5 分鐘檢查一次，開機 1 分鐘後也檢查一次
+- `cert-renewer@.service`：範本服務，`@` 後的實例名稱（例如 harbor）代入 `%i`
+- `Requires=docker.service`：step 包裝指令在 Docker 容器中執行
+- `StartLimitIntervalSec=0`：不限制啟動頻率，計時器頻繁觸發也不會被 systemd 擋下
+- `ExecCondition=... step certificate needs-renewal /pki/%i.crt`：效期剩不到 1/3 才續簽，否則略過且不算失敗
+- `ExecStart=... step ca renew --force /pki/%i.crt /pki/%i.key`：用現有憑證向 CA 續簽，`--force` 直接覆寫檔案
+- `ExecStartPost=/usr/local/sbin/%i-cert-reload`：續簽成功後執行上一步的 hook
+
+## 3. 建立定期檢查憑證的計時器
 
 ```bash
 cat > /etc/systemd/system/cert-renewer@.timer <<'UNIT'
@@ -60,6 +73,12 @@ WantedBy=timers.target
 UNIT
 ```
 
+- `cert-renewer@.timer`：範本計時器，觸發同名實例的 cert-renewer@.service
+- `OnBootSec=1min`：開機 1 分鐘後檢查一次
+- `OnCalendar=*:1/5`：每小時第 1 分起每 5 分鐘檢查一次
+- `RandomizedDelaySec=30`：隨機延後最多 30 秒
+- `Persistent=true`：關機期間錯過的排程，開機後補跑
+
 ## 4. 啟用 Harbor 憑證的續簽計時器
 
 ```bash
@@ -68,10 +87,18 @@ systemctl enable --now cert-renewer@harbor.timer
 systemctl list-timers cert-renewer@harbor.timer --no-pager
 ```
 
-## 5. 手動跑一次續簽服務：憑證還很新，ExecCondition 判定不需續簽而略過
+- `cert-renewer@harbor.timer`：實例名稱 harbor，對應 /pki/harbor.crt 與 harbor-cert-reload
+- `list-timers`：顯示下次觸發時間
+
+## 5. 手動跑一次續簽服務，確認判斷正確
+
+
+憑證還很新，ExecCondition 判定不需續簽而略過。
+
 
 ```bash
 T=$(date '+%F %T')
 systemctl start cert-renewer@harbor.service
 journalctl -u cert-renewer@harbor.service --since "$T" --no-pager
+#    -`T=$(date '+%F %T')` 與 `--since "$T"`：只顯示這次執行的紀錄
 ```

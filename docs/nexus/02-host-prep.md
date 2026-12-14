@@ -9,7 +9,7 @@ sidebar_position: 2
 主機 `10.0.0.72`，身分 `root`。本頁指令與 Nexus Repository 驗證時錄影執行的指令檔相同（`nexus/steps/02-host-prep.sh`）。
 :::
 
-## 1. 讓非特權程序可以綁定 443 以上的埠（持久化到 /etc/sysctl.d 並立即生效）；rootless 容器才能發佈主機的 443 埠
+## 1. 允許 rootless 容器發佈主機的 443 埠
 
 ```bash
 printf '# Nexus 對外 HTTPS 使用 443，rootless 容器需要此設定\nnet.ipv4.ip_unprivileged_port_start = 443\n' > /etc/sysctl.d/90-unprivileged-port.conf
@@ -17,7 +17,16 @@ sysctl --system >/dev/null
 sysctl net.ipv4.ip_unprivileged_port_start
 ```
 
-## 2. firewalld 開放 https 服務（永久規則並立即生效）。rootless 容器的埠一樣會經過 firewalld INPUT 規則，所以必須開放
+- `net.ipv4.ip_unprivileged_port_start = 443`：非特權程序可綁定的最小埠號改為 443，443 以上的埠都可綁定
+- `/etc/sysctl.d/90-unprivileged-port.conf`：寫成設定檔，重開機後仍生效
+- `sysctl --system`：立即載入所有 sysctl 設定檔
+- `sysctl net.ipv4.ip_unprivileged_port_start`：顯示目前值確認
+
+## 2. 防火牆開放 HTTPS，讓外部連得到 Nexus
+
+
+rootless 容器的埠一樣會經過 firewalld INPUT 規則，所以必須開放
+
 
 ```bash
 firewall-cmd --permanent --add-service=https
@@ -25,7 +34,11 @@ firewall-cmd --reload
 firewall-cmd --list-services
 ```
 
-## 3. 下載固定版本的 podlet v0.3.2，核對 SHA-256 與發佈頁公布的值相同才安裝
+- `--permanent --add-service=https`：寫入永久規則，開放 https 服務（443/tcp）
+- `--reload`：載入永久規則，立即生效
+- `--list-services`：列出目前開放的服務確認
+
+## 3. 安裝 podlet（把 Pod YAML 轉成 Quadlet 單元的工具），並確認下載的檔案沒有被竄改
 
 ```bash
 D=$(mktemp -d)
@@ -35,6 +48,12 @@ tar -xJf "$D/podlet.tar.xz" -C "$D" --strip-components=1 podlet-x86_64-unknown-l
 install -m 0755 "$D/podlet" /usr/local/bin/podlet
 rm -rf "$D"
 ```
+
+- `D=$(mktemp -d)`：暫存目錄，最後以 `rm -rf "$D"` 刪除
+- `curl -fsSL -o ... /v0.3.2/podlet-x86_64-unknown-linux-gnu.tar.xz`：下載固定版本 v0.3.2；`-f` 遇到 HTTP 錯誤時回傳失敗
+- `sha256sum -c -`：核對 SHA-256 必須與發佈頁公布的值相同才安裝
+- `tar -xJf ... --strip-components=1 podlet-x86_64-unknown-linux-gnu/podlet`：只解出 podlet 執行檔，並去掉外層目錄
+- `install -m 0755 ... /usr/local/bin/podlet`：安裝到 PATH 內，權限 0755
 
 ## 4. 確認 podlet 版本
 

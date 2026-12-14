@@ -24,6 +24,7 @@ sidebar_position: 40
 | Harbor | v08c-scan-sbom.sh | 驗證：離線環境下 Trivy 弱點掃描與 SBOM 產生 | local | ops |
 | Harbor | v09-renew-walkthrough.sh | 驗證：逐步執行完整換證流程（與 cert-renewer@harbor.service 相同的指令），並驗證 Harbor 用上新憑證 | local | root |
 | Harbor | v10-proxy-cache.sh | 驗證：client 透過 Harbor proxy cache 拉取 Docker Hub 映像檔（Harbor → Nexus → Docker Hub），Harbor 本身仍無法直接上網 | local | ops |
+| Harbor | v11-remove-proxy-cache.sh | 刪除第 9 章建立的 Proxy Cache 設定（專案 dockerhub 與其快取、registry endpoint nexus-dockerhub、GC 排程），以便照網頁步驟從頭重建驗證 | local | root |
 | Nexus Repository | v00a-stash-dockerhub-secret.sh | 從零重跑前：把操作者建立的 Docker Hub token secret 暫存到 .71（只有 root 可讀，內容不顯示） | local | root |
 | Nexus Repository | v00b-restore-dockerhub-secret.sh | 從零重跑：帳號建立後放回 Docker Hub token secret，並以 shred 刪除 .71 的暫存檔 | local | root |
 | Nexus Repository | v01-hardening.sh | 驗證：執行身分與安全強化（實際執行狀態，不是設定檔） | 10.0.0.72 | nexus |

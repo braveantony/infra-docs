@@ -9,7 +9,7 @@ sidebar_position: 5
 主機 `10.0.0.72`，身分 `nexus`。本頁指令與 Nexus Repository 驗證時錄影執行的指令檔相同（`nexus/steps/05-config.sh`）。
 :::
 
-## 1. 設定 systemd user 環境變數，並下載固定版本的 Nexus 與 nginx 映像檔
+## 1. 準備 podman 執行環境，並下載 Nexus 與 nginx 映像檔
 
 ```bash
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
@@ -17,7 +17,14 @@ podman pull docker.io/sonatype/nexus3:3.99.2
 podman pull docker.io/nginxinc/nginx-unprivileged:1.31.2-alpine
 ```
 
-## 2. 設定容器 log 改存檔案（k8s-file），單一容器上限 10 MiB；nexus 是系統帳號，journald 不會替它分出可自行讀取的日誌
+- `export XDG_RUNTIME_DIR=/run/user/$(id -u)`：systemd user 環境變數
+- `docker.io/sonatype/nexus3:3.99.2`、`docker.io/nginxinc/nginx-unprivileged:1.31.2-alpine`：固定版本的映像檔；nginx-unprivileged 以非 root 執行
+
+## 2. 讓容器 log 存成檔案並限制大小
+
+
+nexus 是系統帳號，journald 不會替它分出可自行讀取的日誌
+
 
 ```bash
 mkdir -p ~/.config/containers/systemd
@@ -25,7 +32,12 @@ printf '[containers]\nlog_driver = "k8s-file"\nlog_size_max = 10485760\n' > ~/.c
 cat ~/.config/containers/containers.conf
 ```
 
-## 3. 建立 Nexus 資料 volume，擁有者改成容器內的 nexus 使用者（UID 200）；預先建好會掛載設定檔的 etc/logback 目錄，避免由 root 建立後 Nexus 寫不進去
+- `mkdir -p ~/.config/containers/systemd`：建立之後存放 ConfigMap 與 Quadlet 單元的目錄
+- `log_driver = "k8s-file"`：容器 log 改存檔案
+- `log_size_max = 10485760`：單一容器的 log 上限 10 MiB
+- `~/.config/containers/containers.conf`：nexus 帳號自己的 podman 設定檔
+
+## 3. 建立 Nexus 資料 volume，讓容器內的 Nexus 可以寫入
 
 ```bash
 podman volume exists nexus-data || podman volume create nexus-data
@@ -34,10 +46,15 @@ podman unshare sh -c "mkdir -p $D/etc/logback && chown 200:200 $D $D/etc $D/etc/
 podman unshare ls -ln "$D" "$D/etc"
 ```
 
-## 4. 產生 Nexus 的 secret 加密金鑰（Nexus 用它加密存進資料庫的 proxy 帳密、LDAP、SMTP 等密碼；不設定則使用每套 Nexus 都相同的公開預設金鑰，健康檢查顯示 Default Secret Encryption Key: Unhealthy）
+- `podman volume exists nexus-data ||`：已存在就略過
+- `mkdir -p $D/etc/logback`：預先建好會掛載設定檔的 etc/logback 目錄，避免由 root 建立後 Nexus 寫不進去
+- `chown 200:200 $D $D/etc $D/etc/logback`：擁有者改成容器內的 nexus 使用者（UID 200）
+- `podman unshare sh -c`：在 user namespace 內執行，UID 200 才會對應到正確的主機 subuid
+
+## 4. 產生 Nexus 專屬的 secret 加密金鑰，取代每套 Nexus 都相同的公開預設金鑰
 
 
-金鑰檔為 JSON（active 指定使用中的金鑰 id），存成 podman secret「nexus-secrets-key」，經管線傳遞、不落地也不顯示；已存在時不重新產生（換掉金鑰會讓既有加密資料無法解開）
+Nexus 用它加密存進資料庫的 proxy 帳密、LDAP、SMTP 等密碼；不設定時健康檢查顯示 Default Secret Encryption Key: Unhealthy
 
 
 Nexus 第一次啟動時就帶著這把金鑰，就不需要另外執行 re-encrypt；之後每次啟動都需要它，備份必須包含它（附錄 C）
@@ -48,7 +65,15 @@ podman secret exists nexus-secrets-key || { K=$(head -c 32 /dev/urandom | base64
 podman secret ls
 ```
 
-## 5. 建立 Nexus 主設定檔的 ConfigMap：nexus.properties（只聽本機 127.0.0.1:8081，指定金鑰檔路徑；ConfigMap 只放路徑，不放金鑰）與 logback.xml（取自映像檔，只把 log 保留天數 maxHistory 由 90 改為 30）
+- `podman secret exists nexus-secrets-key ||`：已存在時不重新產生（換掉金鑰會讓既有加密資料無法解開）
+- `head -c 32 /dev/urandom | base64 -w0`：32 bytes 亂數金鑰，只存在 shell 變數 K
+- `{"active":"nexus-key-1","keys":[...]}`：金鑰檔為 JSON，active 指定使用中的金鑰 id
+- `kind: Secret` 與 `nexus-secrets.json: %s`：包成 kube Secret YAML，secret 內的檔名為 nexus-secrets.json
+- `podman kube play -`：從管線讀入，建立 podman secret「nexus-secrets-key」，金鑰不落地也不顯示
+- `unset K`：清除變數
+- `podman secret ls`：只列出名稱，不顯示內容
+
+## 5. 產生 Nexus 主設定的 ConfigMap
 
 ```bash
 { printf 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: nexus-config\ndata:\n  nexus.properties: |\n    application-host=127.0.0.1\n    application-port=8081\n    nexus.secrets.file=/nexus-secrets/nexus-secrets.json\n  logback.xml: |\n'
@@ -57,7 +82,16 @@ grep -c '<maxHistory>30<' ~/.config/containers/systemd/nexus-config.yaml
 grep -c '<maxHistory>90<' ~/.config/containers/systemd/nexus-config.yaml || true
 ```
 
-## 6. 建立 nginx 主設定檔的 ConfigMap（變動少）：行程、log、暫存路徑與 pid 檔位置，並引用另一個唯讀 volume 內的站台設定
+- `name: nexus-config`：ConfigMap 名稱，內含 nexus.properties 與 logback.xml
+- `application-host=127.0.0.1`、`application-port=8081`：Nexus 只聽本機 127.0.0.1:8081，對外由 nginx 負責
+- `nexus.secrets.file=/nexus-secrets/nexus-secrets.json`：金鑰檔路徑；ConfigMap 只放路徑，不放金鑰
+- `podman run --rm --entrypoint cat ... /opt/sonatype/nexus/etc/logback/logback.xml`：從映像檔取出原本的 logback.xml
+- `sed 's#<maxHistory>90</maxHistory>#<maxHistory>30</maxHistory>#'`：只把 log 保留天數 maxHistory 由 90 改為 30
+- `sed 's/^/    /'`：每行縮排 4 格，放進 YAML 的區塊字串
+- `> ~/.config/containers/systemd/nexus-config.yaml`：輸出的 ConfigMap 檔
+- `grep -c '<maxHistory>30<'`、`grep -c '<maxHistory>90<' || true`：確認已改成 30、不再有 90（計數為 0 時 grep 回傳非 0，`|| true` 讓步驟繼續）
+
+## 6. 產生 nginx 主設定的 ConfigMap（變動少）
 
 ```bash
 cat > ~/.config/containers/systemd/nexus-nginx-main.yaml <<'YAML'
@@ -83,11 +117,14 @@ data:
 YAML
 ```
 
-## 7. 建立 nginx 站台設定的 ConfigMap（經常變動，獨立 volume，可不重啟套用）：TLS 憑證路徑、上傳大小上限與反向代理到 127.0.0.1:8081；
+- `name: nexus-nginx-main`：ConfigMap 名稱，內含 nginx.conf
+- `worker_processes 1`：只開一個 worker 行程
+- `pid /run/nginx/nginx.pid`：pid 檔位置
+- `error_log /dev/stderr`、`access_log /dev/stdout`：log 輸出到容器的標準輸出，由 podman 收集
+- `*_temp_path /tmp/...`：暫存路徑都放在 /tmp
+- `include /etc/nginx-site/*.conf`：引用另一個唯讀 volume 內的站台設定
 
-
-第二個站台 dockerhub.nexus.example.internal 轉到 Docker Hub proxy 的 connector 127.0.0.1:8082（第 10 章建立；Docker client 要求 /v2/ 在網址根目錄，所以用獨立主機名稱）
-
+## 7. 產生 nginx 站台設定的 ConfigMap（經常變動，獨立 volume，可不重啟套用）
 
 ```bash
 cat > ~/.config/containers/systemd/nexus-nginx-site.yaml <<'YAML'
@@ -136,6 +173,17 @@ data:
     }
 YAML
 ```
+
+- `name: nexus-nginx-site`：ConfigMap 名稱，內含 site.conf
+- `listen 8443 ssl`、`http2 on`：容器內聽 8443，啟用 TLS 與 HTTP/2
+- `ssl_certificate /tls/snexus.crt`、`ssl_certificate_key /tls/snexus.key`：TLS 憑證與私鑰路徑（第 4 章申請）
+- `ssl_protocols TLSv1.2 TLSv1.3`：只允許 TLS 1.2 與 1.3
+- `server_name nexus.example.internal`：主站台；`client_max_body_size 1g` 上傳大小上限，`proxy_pass http://127.0.0.1:8081` 反向代理到 Nexus
+- `server_name dockerhub.nexus.example.internal`：第二個站台，`proxy_pass http://127.0.0.1:8082` 轉到 Docker Hub proxy 的 connector（第 10 章建立）；Docker client 要求 /v2/ 在網址根目錄，所以用獨立主機名稱
+- `client_max_body_size 0`：第二個站台不限制請求大小
+- `proxy_set_header Host / X-Real-IP / X-Forwarded-For / X-Forwarded-Proto https`：把原始主機名稱、來源 IP 與 https 協定傳給 Nexus
+- `proxy_request_buffering off`、`proxy_buffering off`：請求與回應直接串流，不先暫存
+- `proxy_read_timeout 300s`、`900s`：等待 Nexus 回應的逾時
 
 ## 8. 確認三個 ConfigMap 檔案
 
