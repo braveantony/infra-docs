@@ -136,4 +136,8 @@ Root CA 檔案可從 Harbor 主機取得：/etc/pki/ca-trust/source/anchors/inte
   原因  上游不可用時 Harbor 只用有 tag 的本機快取，podman 拉取的快取沒有 tag
   處理  恢復 Harbor → Nexus 連線；外網中斷（Nexus 連不上 Docker Hub）則不受影響，
         Nexus 以快取回應
+
+  症狀  外網恢復後，先前失敗的映像檔短時間內仍回 not found
+  原因  Nexus 在上游失敗時自動暫停 proxy（AUTO_BLOCKED，約 40 秒起，連續失敗會加長）
+  處理  不需處理，暫停結束後自動恢復；Nexus log 會出現 Repository status ... changed to READY
 ```
