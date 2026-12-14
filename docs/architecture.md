@@ -28,25 +28,33 @@ sidebar_position: 2
 
 ## 元件與連線
 
+:::tip 看不清楚圖時
+點一下圖可以全螢幕放大並捲動查看；再點一下或按 Esc 關閉。
+:::
+
 ```mermaid
-flowchart LR
-  subgraph CA["10.0.0.3　Step CA（rootless Podman）"]
-    stepca["step-ca :9000"]
-  end
-  subgraph H["10.0.0.71　Harbor（Docker）"]
+flowchart TB
+  client["用戶端<br/>podman / docker"]
+  subgraph H["Harbor 主機　10.0.0.71（Docker）"]
     direction TB
     hnginx["nginx :443"] --> core["core / registry"]
-    core --> trivy["trivy-adapter（離線 DB）"]
-    timer["cert-renewer timer"] -. "renew（mTLS）" .-> stepca
+    core --> trivy["trivy-adapter<br/>離線漏洞資料庫"]
+    timer["cert-renewer timer<br/>每 5 分鐘檢查"]
   end
-  subgraph N["10.0.0.72　Nexus（rootless Podman，一個 Pod）"]
+  subgraph N["Nexus 主機　10.0.0.72（rootless Podman，一個 Pod）"]
     direction TB
-    nnginx["nginx :443"] --> nexus["nexus :8081 / docker :8082"]
-    step["step sidecar"] -. "renew --daemon" .-> stepca
+    nnginx["nginx :443"] --> nexus["nexus<br/>:8081 網頁　:8082 Docker"]
+    step["step sidecar<br/>renew --daemon"]
   end
-  client["用戶端"] -- "pull / push" --> hnginx
-  core -- "只放行 443" --> nnginx
-  nexus -- "HTTPS + Docker Hub token" --> hub["Docker Hub"]
+  subgraph CA["CA 主機　10.0.0.3（rootless Podman）"]
+    stepca["step-ca :9000"]
+  end
+  hub[("Docker Hub")]
+  client -- "pull / push" --> hnginx
+  core -- "只放行到 Nexus 443" --> nnginx
+  nexus -- "HTTPS + Docker Hub token" --> hub
+  timer -. "續簽憑證（mTLS）" .-> stepca
+  step -. "續簽憑證（mTLS）" .-> stepca
 ```
 
 | 主機 | 對外開放 | 可以主動連線到 |
@@ -81,6 +89,8 @@ Example Internal CA Root CA（10 年，私鑰只在 CA 主機）
 :::
 
 ## 資料流：Harbor 經由 Nexus 拉取 Docker Hub 映像檔
+
+點一下圖可以全螢幕放大。
 
 ```mermaid
 sequenceDiagram

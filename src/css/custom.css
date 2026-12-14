@@ -1,3 +1,13 @@
 :root { --ifm-color-primary: #2e6db4; --ifm-color-primary-dark: #2963a2; --ifm-color-primary-darker: #275d99; --ifm-color-primary-darkest: #204d7e; --ifm-color-primary-light: #3e7cc4; --ifm-color-primary-lighter: #4884c7; --ifm-color-primary-lightest: #659acf; --ifm-code-font-size: 92%; }
 [data-theme='dark'] { --ifm-color-primary: #6aa6e8; }
 .markdown h2 { font-size: 1.25rem; }
+
+/* Mermaid 圖：一般顯示時撐滿內容寬度，點一下全螢幕放大（圖層由 src/clientModules/mermaidZoom.js 建立） */
+.docusaurus-mermaid-container { cursor: zoom-in; text-align: center; }
+.docusaurus-mermaid-container svg { width: 100% !important; max-width: 100% !important; height: auto; }
+.mermaid-overlay {
+  position: fixed; inset: 0; z-index: 10000; overflow: auto; cursor: zoom-out;
+  padding: 2rem; background: var(--ifm-background-surface-color, #fff); text-align: center;
+}
+.mermaid-overlay svg { width: min(96vw, 1400px); height: auto; max-width: none; }
+body.mermaid-zoom-open { overflow: hidden; }

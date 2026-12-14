@@ -43,6 +43,8 @@ sidebar_position: 3
 
 ## 流程
 
+點一下圖可以全螢幕放大。
+
 ```mermaid
 flowchart TD
   dns[DNS 記錄：ca / harbor / nexus / dockerhub.nexus] --> ca[Step CA 第 1–3 章]

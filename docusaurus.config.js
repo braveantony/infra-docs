@@ -13,6 +13,7 @@ module.exports = {
   onBrokenLinks: 'throw',
   markdown: {mermaid: true, format: 'detect', hooks: {onBrokenMarkdownLinks: 'throw'}},
   themes: ['@docusaurus/theme-mermaid'],
+  clientModules: [require.resolve('./src/clientModules/mermaidZoom.js')],
   i18n: {defaultLocale: 'zh-Hant', locales: ['zh-Hant']},
   presets: [
     ['classic', /** @type {import('@docusaurus/preset-classic').Options} */ ({
@@ -33,6 +34,6 @@ module.exports = {
     },
     footer: {style: 'dark', copyright: '內容由實機驗證過的指令檔自動產生；主機名稱與 IP 為範例值。'},
     prism: {theme: prismThemes.github, darkTheme: prismThemes.dracula, additionalLanguages: ['bash', 'yaml', 'json', 'ini', 'nginx']},
-    mermaid: {theme: {light: 'neutral', dark: 'dark'}},
+    mermaid: {theme: {light: 'neutral', dark: 'dark'}, options: {themeVariables: {fontSize: '18px'}, flowchart: {useMaxWidth: true, nodeSpacing: 40, rankSpacing: 50}}},
   }),
 };
