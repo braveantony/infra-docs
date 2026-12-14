@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""由 Infra repo 中實際驗證過的指令檔與手冊產生 Docusaurus 文件，並遮蔽內部資訊。
+用法: python3 -I tools/gen.py <Infra repo 路徑>"""
+import json, re, sys, pathlib
+
+SRC = pathlib.Path(sys.argv[1])
+OUT = pathlib.Path(__file__).resolve().parent.parent / "docs"
+
+# 遮蔽規則：內部網域、IP、帳號一律換成文件用的範例值（順序重要：長的先換）
+SANITIZE = [
+    (r"dockerhub\.snexus\.REDACTED\.com", "dockerhub.nexus.example.internal"),
+    (r"snexus\.REDACTED\.com", "nexus.example.internal"),
+    (r"sharbor\.REDACTED\.com", "harbor.example.internal"),
+    (r"ca\.REDACTED\.com", "ca.example.internal"),
+    (r"harbor-pull@REDACTED\.com", "harbor-pull@example.internal"),
+    (r"REDACTED-root-ca", "internal-root-ca"),
+    (r"REDACTED\.com", "example.internal"),
+    (r"REDACTED Internal CA", "Example Internal CA"),
+    (r"REDACTED", "example"),
+    (r"REDACTED\.", "10.0.0."),
+    (r"\bREDACTED\b", "ops"),
+    (r"braveantony", "your-org"),
+]
+LEAK = re.compile(r"REDACTED|REDACTED|REDACTED|braveantony|REDACTED", re.I)
+
+def clean(s):
+    for a, b in SANITIZE:
+        s = re.sub(a, b, s, flags=re.I)
+    return s
+
+COMPONENTS = [
+    ("stepca", "Step CA", 1),
+    ("harbor", "Harbor", 2),
+    ("nexus", "Nexus Repository", 3),
+]
+
+def meta(lines):
+    m = {}
+    for l in lines:
+        mm = re.match(r"^#@ (\w+): (.*)$", l)
+        if mm:
+            m[mm.group(1)] = mm.group(2)
+    return m
+
+def parse_steps(text):
+    """回傳 [(編號, 說明, 指令)]；指令區塊遇到空行結束（heredoc 內的空行與 # 開頭行不算）"""
+    lines = [l for l in text.splitlines() if not l.startswith("#@")]
+    items, i = [], 0
+    while i < len(lines):
+        m = re.match(r"^# (\d+)\. (.*)$", lines[i])
+        if not m:
+            i += 1
+            continue
+        num, desc = m.group(1), [m.group(2)]
+        i += 1
+        while i < len(lines) and re.match(r"^#\s{2,}\S", lines[i]):
+            desc.append(lines[i].lstrip("#").strip())
+            i += 1
+        code, here = [], None
+        while i < len(lines):
+            l = lines[i]
+            if here is None and (l.strip() == "" or re.match(r"^# \d+\. ", l)):
+                break
+            code.append(l)
+            if here is None:
+                h = re.search(r"<<-?\s*'?\"?(\w+)'?\"?", l)
+                if h and "<<<" not in l:
+                    here = h.group(1)
+            elif l.strip() == here:
+                here = None
+            i += 1
+        items.append((num, desc, "\n".join(code).rstrip()))
+    return items
+
+def md_escape(s):
+    return s.replace("<", "&lt;").replace("{", "&#123;").replace("}", "&#125;")
+
+def step_page(path, chapter, pos, comp_title, local):
+    t = path.read_text(encoding="utf-8")
+    m = meta(t.splitlines())
+    if m.get("host") == "local":
+        m["host"] = local
+    title = m.get("title", path.stem)
+    label = f"第 {chapter} 章" if chapter.isdigit() else f"附錄 {chapter}"
+    out = [f"---\ntitle: \"{label} {title}\"\nsidebar_position: {pos}\n---\n",
+           f"# {label}　{md_escape(title)}\n",
+           f":::info 執行位置\n主機 `{m.get('host','')}`，身分 `{m.get('user','')}`。"
+           f"本頁指令與 {comp_title} 驗證時錄影執行的指令檔相同（`{path.parent.parent.name}/steps/{path.name}`）。\n:::\n"]
+    for num, desc, code in parse_steps(t):
+        out.append(f"## {num}. {md_escape(desc[0])}\n")
+        if len(desc) > 1:
+            out.append("\n".join(md_escape(d) for d in desc[1:]) + "\n")
+        if code:
+            out.append(f"```bash\n{code}\n```\n")
+    return clean("\n".join(out))
+
+def text_sections(text):
+    """手冊的純文字段落：標題是上下兩行都是分隔線（---- 或 ====）的那一行，例如「一、架構」「附錄 B  維運」"""
+    rule = re.compile(r"^(-{20,}|={20,})$")
+    lines = [l for l in text.splitlines() if not l.startswith("#@")]
+    secs, cur, body, k = [], None, [], 0
+    while k < len(lines):
+        l = lines[k]
+        if k > 0 and rule.match(lines[k - 1]) and k + 1 < len(lines) and rule.match(lines[k + 1]) and l.strip():
+            if cur is not None:
+                secs.append((cur, body))
+            cur, body = re.sub(r"^[一二三四五六七八九十]+、", "", l.strip()), []
+            k += 2
+            continue
+        if not rule.match(l) and cur is not None:
+            body.append(l)
+        k += 1
+    if cur is not None:
+        secs.append((cur, body))
+    return secs
+
+def text_page(text, title, pos, intro=""):
+    out = [f"---\ntitle: \"{title}\"\nsidebar_position: {pos}\n---\n", f"# {title}\n", intro]
+    for name, body in text_sections(text):
+        b = "\n".join(body).strip("\n")
+        if b:
+            out.append(f"## {md_escape(name)}\n\n```text\n{b}\n```\n")
+    return clean("\n".join(out))
+
+def main():
+    verify_rows = []
+    for comp, comp_title, cpos in COMPONENTS:
+        d = OUT / comp
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "_category_.json").write_text(json.dumps(
+            {"label": comp_title, "position": 10 + cpos, "link": {"type": "doc", "id": f"{comp}/overview"}},
+            ensure_ascii=False, indent=2), encoding="utf-8")
+        (d / "overview.md").write_text(text_page(
+            (SRC / comp / "manual-head.txt").read_text(encoding="utf-8"), f"{comp_title} 總覽", 0,
+            f"{comp_title} 的架構、檔案位置與前置條件。後續各章依序執行即可從零建置完成。\n"), encoding="utf-8")
+        local = meta((SRC / comp / "manual-head.txt").read_text(encoding="utf-8").splitlines()).get("local", "local")
+        pos = 1
+        for p in sorted((SRC / comp / "steps").glob("[0-9]*.sh")):
+            n = int(p.name[:2])
+            chapter = str(n) if n < 90 else "ABCDEFGHIJ"[n - 90]
+            (d / f"{p.stem}.md").write_text(step_page(p, chapter, pos, comp_title, local), encoding="utf-8")
+            pos += 1
+        (d / "operations.md").write_text(text_page(
+            (SRC / comp / "manual-tail.txt").read_text(encoding="utf-8"), f"{comp_title} 維運與疑難排解", 99,
+            f"{comp_title} 日常維運、驗證方式與常見問題。\n"), encoding="utf-8")
+        for v in sorted((SRC / comp / "verify").glob("v*.sh")):
+            m = meta(v.read_text(encoding="utf-8").splitlines())
+            verify_rows.append((comp_title, v.name, m.get("title", ""), m.get("host", ""), m.get("user", "")))
+    vt = ["---\ntitle: 驗證項目一覽\nsidebar_position: 40\n---\n", "# 驗證項目一覽\n",
+          "每一份驗證腳本都在實機上以 asciinema 錄影執行，輸出轉成純文字保存；失敗後重跑會另存新檔，不覆蓋前次紀錄。"
+          "下表由驗證腳本的標題自動產生。\n",
+          "| 元件 | 腳本 | 驗證內容 | 主機 | 身分 |", "|---|---|---|---|---|"]
+    for r in verify_rows:
+        vt.append("| " + " | ".join(md_escape(x).replace("|", "\\|") for x in r) + " |")
+    (OUT / "verification.md").write_text(clean("\n".join(vt)) + "\n", encoding="utf-8")
+    bad = [str(p) for p in OUT.rglob("*.md*") if LEAK.search(p.read_text(encoding="utf-8"))]
+    if bad:
+        sys.exit("LEAK: internal identifiers remain in " + ", ".join(bad))
+    print(f"generated {sum(1 for _ in OUT.rglob('*.md'))} pages, no internal identifiers")
+
+if __name__ == "__main__":
+    main()

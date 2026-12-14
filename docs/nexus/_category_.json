@@ -1,0 +1,8 @@
+{
+  "label": "Nexus Repository",
+  "position": 13,
+  "link": {
+    "type": "doc",
+    "id": "nexus/overview"
+  }
+}
