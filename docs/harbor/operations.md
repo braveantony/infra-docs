@@ -110,6 +110,10 @@ Root CA 檔案可從 Harbor 主機取得：/etc/pki/ca-trust/source/anchors/inte
 ## 附錄 E  疑難排解（建置時實際遇到的問題）
 
 ```text
+  症狀  在乾淨的 client 照第 11 章第 2 步下載 Root CA，curl: (23) Failure writing output to destination
+  原因  ~/harbor-client 目錄不存在（舊版手冊假設第 10 章第 6 步交付密碼時已建立）
+  處理  先 mkdir -p -m 700 ~/harbor-client（第 11 章第 2 步已加上）；同一個 shell 要先做第 1 步設定 $R
+
   症狀  harbor.yml 已註解 http，80 仍然對外
   原因  Harbor prepare 產生的 docker-compose.yml 一律發布 80:8080（導向 https）
   處理  docker-compose.override.yml 以 ports: !override 重新定義（第 5 章）
