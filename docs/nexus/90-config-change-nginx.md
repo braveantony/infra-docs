@@ -26,7 +26,8 @@ cp -p nexus-nginx-site.yaml nexus-nginx-site.yaml.$(date +%Y%m%d%H%M%S)
 
 ```bash
 awk '/^  site.conf: \|/{f=1;next} f{sub(/^    /,"");print}' nexus-nginx-site.yaml > site.conf.edit
-podman exec nexus-nginx nginx -T -c /etc/nginx-main/nginx.conf 2>/dev/null | grep client_max_body_size
+podman exec nexus-nginx nginx -T -c /etc/nginx-main/nginx.conf 2>/dev/null \
+  | grep client_max_body_size
 ```
 
 - `awk '/^  site.conf: \|/{f=1;next} f{sub(/^    /,"");print}'`：從 ConfigMap 的 `site.conf: |` 下一行開始輸出，去掉 4 格縮排，存成 site.conf.edit
@@ -36,7 +37,17 @@ podman exec nexus-nginx nginx -T -c /etc/nginx-main/nginx.conf 2>/dev/null | gre
 ## 3. 定義設定檢查函式，在不影響執行中 nginx 的情況下檢查候選設定
 
 ```bash
-ngx_check() { podman volume rm -f nexus-site-check >/dev/null; podman volume create nexus-site-check >/dev/null; podman unshare cp "$1" "$(podman volume inspect nexus-site-check --format '{{.Mountpoint}}')/site.conf"; podman run --rm --user 1000:1000 --read-only --cap-drop=ALL --security-opt=no-new-privileges --tmpfs /tmp --tmpfs /run/nginx --entrypoint nginx -v nexus-nginx-main:/etc/nginx-main:ro -v nexus-site-check:/etc/nginx-site:ro -v nexus-tls:/tls:ro docker.io/nginxinc/nginx-unprivileged:1.31.2-alpine -t -c /etc/nginx-main/nginx.conf; }
+ngx_check() {
+  podman volume rm -f nexus-site-check >/dev/null
+  podman volume create nexus-site-check >/dev/null
+  podman unshare cp "$1" \
+    "$(podman volume inspect nexus-site-check --format '{{.Mountpoint}}')/site.conf"
+  podman run --rm --user 1000:1000 --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+    --tmpfs /tmp --tmpfs /run/nginx --entrypoint nginx -v nexus-nginx-main:/etc/nginx-main:ro \
+    -v nexus-site-check:/etc/nginx-site:ro \
+    -v nexus-tls:/tls:ro docker.io/nginxinc/nginx-unprivileged:1.31.2-alpine -t \
+    -c /etc/nginx-main/nginx.conf
+}
 ```
 
 - `ngx_check <檔案>`：把候選設定放進暫時 volume 後執行 `nginx -t`
@@ -50,8 +61,14 @@ ngx_check() { podman volume rm -f nexus-site-check >/dev/null; podman volume cre
 
 ```bash
 sed 's/client_max_body_size/client_max_body_sizee/' site.conf.edit > site.conf.bad
-if ngx_check site.conf.bad; then echo "FAIL: broken config passed the check"; exit 1; else echo "PASS: broken config rejected by nginx -t, reload not triggered"; fi
-podman exec nexus-nginx nginx -T -c /etc/nginx-main/nginx.conf 2>/dev/null | grep client_max_body_size
+if ngx_check site.conf.bad; then
+  echo "FAIL: broken config passed the check"
+  exit 1
+else
+  echo "PASS: broken config rejected by nginx -t, reload not triggered"
+fi
+podman exec nexus-nginx nginx -T -c /etc/nginx-main/nginx.conf 2>/dev/null \
+  | grep client_max_body_size
 ```
 
 - `sed 's/client_max_body_size/client_max_body_sizee/'`：故意把指令名稱多打一個 e，存成 site.conf.bad
@@ -71,8 +88,13 @@ ngx_check site.conf.edit
 ## 6. 檢查通過後才套用，讓 nginx 不重啟就載入新設定
 
 ```bash
-{ printf 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: nexus-nginx-site\ndata:\n  site.conf: |\n'; sed 's/^/    /' site.conf.edit; } > nexus-nginx-site.yaml
-podman unshare cp site.conf.edit "$(podman volume inspect nexus-nginx-site --format '{{.Mountpoint}}')/site.conf"
+{
+  printf \
+    'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: nexus-nginx-site\ndata:\n  site.conf: |\n'
+  sed 's/^/    /' site.conf.edit
+} > nexus-nginx-site.yaml
+podman unshare cp site.conf.edit \
+  "$(podman volume inspect nexus-nginx-site --format '{{.Mountpoint}}')/site.conf"
 podman exec nexus-nginx nginx -t -c /etc/nginx-main/nginx.conf
 podman kill --signal HUP nexus-nginx
 sleep 3
@@ -88,10 +110,18 @@ podman logs --since 30s nexus-nginx 2>&1 | grep -E 'SIGHUP|reconfiguring|gracefu
 ## 7. 確認新設定生效、nginx 容器沒有重啟，HTTPS 連線正常
 
 ```bash
-podman exec nexus-nginx nginx -T -c /etc/nginx-main/nginx.conf 2>/dev/null | grep client_max_body_size
+podman exec nexus-nginx nginx -T -c /etc/nginx-main/nginx.conf 2>/dev/null \
+  | grep client_max_body_size
 T1=$(podman inspect nexus-nginx --format '{{.State.StartedAt}}'); echo "StartedAt after:  $T1"
-curl -s --cacert ~/root_ca.crt -o /dev/null -w 'HTTP %{http_code}\n' https://nexus.example.internal/service/rest/v1/status
-if [ "$T0" = "$T1" ] && grep -q 'client_max_body_size 2g' <<<"$(podman exec nexus-nginx nginx -T -c /etc/nginx-main/nginx.conf 2>/dev/null)"; then echo "PASS: SIGHUP applied the new setting without restarting the container"; else echo "FAIL"; exit 1; fi
+curl -s --cacert ~/root_ca.crt -o /dev/null \
+  -w 'HTTP %{http_code}\n' https://nexus.example.internal/service/rest/v1/status
+if [ "$T0" = "$T1" ] \
+  && grep -q 'client_max_body_size 2g' <<<"$(podman exec nexus-nginx nginx -T -c /etc/nginx-main/nginx.conf 2>/dev/null)"; then
+  echo "PASS: SIGHUP applied the new setting without restarting the container"
+else
+  echo "FAIL"
+  exit 1
+fi
 ```
 
 - `T1`：重新讀取啟動時間，與 `T0` 相同代表容器沒有重啟

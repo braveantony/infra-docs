@@ -32,8 +32,10 @@ install -d -m 0755 /var/tmp/trivy-offline/cache
 ## 3. 【準備端】下載 Trivy 漏洞資料庫與 Java 資料庫
 
 ```bash
-docker run --rm -v /var/tmp/trivy-offline/cache:/cache docker.io/aquasec/trivy:0.76.2 --cache-dir /cache image --download-db-only --no-progress
-docker run --rm -v /var/tmp/trivy-offline/cache:/cache docker.io/aquasec/trivy:0.76.2 --cache-dir /cache image --download-java-db-only --no-progress
+docker run --rm -v /var/tmp/trivy-offline/cache:/cache docker.io/aquasec/trivy:0.76.2 \
+  --cache-dir /cache image --download-db-only --no-progress
+docker run --rm -v /var/tmp/trivy-offline/cache:/cache docker.io/aquasec/trivy:0.76.2 \
+  --cache-dir /cache image --download-java-db-only --no-progress
 ```
 
 - `docker.io/aquasec/trivy:0.76.2`：與 Harbor 內建 Trivy 同版本
@@ -51,7 +53,10 @@ docker run --rm -v /var/tmp/trivy-offline/cache:/cache docker.io/aquasec/trivy:0
 ```bash
 B=trivy-offline-db-$(date +%Y%m%d)
 tar -C /var/tmp/trivy-offline/cache -czf /var/tmp/trivy-offline/$B.tar.gz db java-db
-(cd /var/tmp/trivy-offline && sha256sum $B.tar.gz > $B.tar.gz.sha256 && cat $B.tar.gz.sha256 && ls -lh $B.tar.gz)
+(cd /var/tmp/trivy-offline \
+  && sha256sum $B.tar.gz > $B.tar.gz.sha256 \
+  && cat $B.tar.gz.sha256 \
+  && ls -lh $B.tar.gz)
 ```
 
 - `B=trivy-offline-db-$(date +%Y%m%d)`：檔名帶上當天日期

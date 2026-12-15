@@ -23,7 +23,9 @@ podman pull docker.io/smallstep/step-cli:0.31.0
 
 ```bash
 for v in nexus-step nexus-tls; do podman volume exists $v || podman volume create $v; done
-for v in nexus-step nexus-tls; do podman unshare chown 1000:1000 "$(podman volume inspect $v --format '{{.Mountpoint}}')"; done
+for v in nexus-step nexus-tls; do
+  podman unshare chown 1000:1000 "$(podman volume inspect $v --format '{{.Mountpoint}}')"
+done
 ```
 
 - `nexus-step`：step 設定 volume，存放 Root CA 與 defaults.json
@@ -48,7 +50,8 @@ S="podman run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges -
 ## 4. 下載並驗證 Root CA，建立 step 連線 CA 的設定
 
 ```bash
-$S ca bootstrap --ca-url https://ca.example.internal:9000 --fingerprint "$(cat ~/root_ca.fingerprint)" --force
+$S ca bootstrap --ca-url https://ca.example.internal:9000 \
+  --fingerprint "$(cat ~/root_ca.fingerprint)" --force
 $S certificate fingerprint /home/step/certs/root_ca.crt
 ```
 
@@ -61,7 +64,8 @@ $S certificate fingerprint /home/step/certs/root_ca.crt
 ## 5. 申請 Nexus 的 TLS 伺服器憑證
 
 ```bash
-$S ca certificate nexus.example.internal /tls/snexus.crt /tls/snexus.key --token "$(cat ~/bootstrap.token)" --force
+$S ca certificate nexus.example.internal /tls/snexus.crt /tls/snexus.key \
+  --token "$(cat ~/bootstrap.token)" --force
 ```
 
 - `ca certificate nexus.example.internal`：申請主體為 nexus.example.internal 的憑證，預設效期 720h
@@ -82,7 +86,8 @@ ls ~
 ## 7. 取得 Root CA 憑證，供本機 curl 驗證 Nexus 的 HTTPS
 
 ```bash
-podman unshare cp "$(podman volume inspect nexus-step --format '{{.Mountpoint}}')/certs/root_ca.crt" ~/root_ca.crt
+podman unshare cp \
+  "$(podman volume inspect nexus-step --format '{{.Mountpoint}}')/certs/root_ca.crt" ~/root_ca.crt
 ls -l ~/root_ca.crt
 ```
 
@@ -94,7 +99,9 @@ ls -l ~/root_ca.crt
 ```bash
 podman unshare ls -ln "$(podman volume inspect nexus-tls --format '{{.Mountpoint}}')"
 ls -ln "$(podman volume inspect nexus-tls --format '{{.Mountpoint}}')"
-podman unshare openssl x509 -in "$(podman volume inspect nexus-tls --format '{{.Mountpoint}}')/snexus.crt" -noout -subject -ext subjectAltName -dates -serial -issuer
+podman unshare openssl x509 \
+  -in "$(podman volume inspect nexus-tls --format '{{.Mountpoint}}')/snexus.crt" -noout -subject \
+  -ext subjectAltName -dates -serial -issuer
 ```
 
 - `podman unshare ls -ln`：容器視角的擁有者與權限，私鑰應為 0600、擁有者為 UID 1000

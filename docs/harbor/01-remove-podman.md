@@ -23,7 +23,9 @@ sudo -u ops podman system reset --force
 ## 2. 移除 Podman 與相關套件
 
 ```bash
-dnf -y remove podman buildah cockpit-podman conmon containers-common containers-common-extra crun netavark aardvark-dns criu criu-libs fuse-overlayfs slirp4netns passt passt-selinux libslirp
+dnf -y remove podman buildah cockpit-podman conmon containers-common containers-common-extra \
+  crun netavark aardvark-dns criu criu-libs fuse-overlayfs slirp4netns passt passt-selinux \
+  libslirp
 ```
 
 - `-y`：不詢問確認
@@ -33,7 +35,8 @@ dnf -y remove podman buildah cockpit-podman conmon containers-common containers-
 ## 3. 刪除殘留的設定與資料目錄
 
 ```bash
-rm -rf /etc/containers /var/lib/containers /run/containers /home/ops/.local/share/containers /home/ops/.config/containers
+rm -rf /etc/containers /var/lib/containers /run/containers /home/ops/.local/share/containers \
+  /home/ops/.config/containers
 ```
 
 - `/etc/containers`、`/var/lib/containers`、`/run/containers`：系統層級的設定、資料與執行期目錄
@@ -42,7 +45,9 @@ rm -rf /etc/containers /var/lib/containers /run/containers /home/ops/.local/shar
 ## 4. 確認已無 Podman 相關套件
 
 ```bash
-rpm -qa | grep -E 'podman|buildah|conmon|containers-common|netavark|aardvark' || echo "podman packages removed"
+rpm -qa \
+  | grep -E 'podman|buildah|conmon|containers-common|netavark|aardvark' \
+  || echo "podman packages removed"
 ```
 
 - `rpm -qa | grep -E '...'`：列出名稱符合的已安裝套件

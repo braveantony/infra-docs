@@ -12,7 +12,8 @@ sidebar_position: 2
 ## 1. 允許 rootless 容器發佈主機的 443 埠
 
 ```bash
-printf '# Nexus 對外 HTTPS 使用 443，rootless 容器需要此設定\nnet.ipv4.ip_unprivileged_port_start = 443\n' > /etc/sysctl.d/90-unprivileged-port.conf
+printf '# Nexus 對外 HTTPS 使用 443，rootless 容器需要此設定\nnet.ipv4.ip_unprivileged_port_start = 443\n' \
+  > /etc/sysctl.d/90-unprivileged-port.conf
 sysctl --system >/dev/null
 sysctl net.ipv4.ip_unprivileged_port_start
 ```
@@ -42,8 +43,10 @@ firewall-cmd --list-services
 
 ```bash
 D=$(mktemp -d)
-curl -fsSL -o "$D/podlet.tar.xz" https://github.com/containers/podlet/releases/download/v0.3.2/podlet-x86_64-unknown-linux-gnu.tar.xz
-echo "d28975df717ce20374a6dc4176670ce6faf8dcb3ab4af761a39fdd2f863d03f6  $D/podlet.tar.xz" | sha256sum -c -
+curl -fsSL -o "$D/podlet.tar.xz" \
+  https://github.com/containers/podlet/releases/download/v0.3.2/podlet-x86_64-unknown-linux-gnu.tar.xz
+echo "d28975df717ce20374a6dc4176670ce6faf8dcb3ab4af761a39fdd2f863d03f6  $D/podlet.tar.xz" \
+  | sha256sum -c -
 tar -xJf "$D/podlet.tar.xz" -C "$D" --strip-components=1 podlet-x86_64-unknown-linux-gnu/podlet
 install -m 0755 "$D/podlet" /usr/local/bin/podlet
 rm -rf "$D"

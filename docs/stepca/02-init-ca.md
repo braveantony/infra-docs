@@ -28,7 +28,9 @@ podman pull docker.io/smallstep/step-ca:0.30.2
 ## 3. 建立初始化用的暫存 volume，以及正式使用的憑證與資料庫 volume
 
 ```bash
-for v in stepca-init stepca-certs stepca-db; do podman volume exists $v || podman volume create $v; done
+for v in stepca-init stepca-certs stepca-db; do
+  podman volume exists $v || podman volume create $v
+done
 ```
 
 - `stepca-init`：初始化暫存用，步驟 12 刪除
@@ -39,7 +41,9 @@ for v in stepca-init stepca-certs stepca-db; do podman volume exists $v || podma
 ## 4. 讓容器內的 step 使用者擁有這三個 volume
 
 ```bash
-for v in stepca-init stepca-certs stepca-db; do podman unshare chown 1000:1000 "$(podman volume inspect $v --format '{{.Mountpoint}}')"; done
+for v in stepca-init stepca-certs stepca-db; do
+  podman unshare chown 1000:1000 "$(podman volume inspect $v --format '{{.Mountpoint}}')"
+done
 ```
 
 - `podman unshare`：在 rootless podman 的 user namespace 內執行，chown 的 UID 是容器內看到的 UID
@@ -49,7 +53,11 @@ for v in stepca-init stepca-certs stepca-db; do podman unshare chown 1000:1000 "
 ## 5. 產生 CA 私鑰密碼與 provisioner 密碼，密碼不出現在畫面上
 
 ```bash
-podman run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges -v stepca-init:/home/step docker.io/smallstep/step-ca:0.30.2 sh -c 'umask 077; head -c 32 /dev/urandom | base64 > /home/step/password; head -c 32 /dev/urandom | base64 > /home/step/provisioner-password'
+podman run --rm --read-only --cap-drop=ALL \
+  --security-opt=no-new-privileges \
+  -v stepca-init:/home/step \
+  docker.io/smallstep/step-ca:0.30.2 \
+  sh -c 'umask 077; head -c 32 /dev/urandom | base64 > /home/step/password; head -c 32 /dev/urandom | base64 > /home/step/provisioner-password'
 ```
 
 - `--rm`：執行完刪除容器
@@ -65,7 +73,19 @@ podman run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges -v s
 ## 6. 初始化 CA，產生 Root 與 Intermediate CA 以及第一個 provisioner
 
 ```bash
-podman run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges -v stepca-init:/home/step docker.io/smallstep/step-ca:0.30.2 step ca init --deployment-type standalone --name "Example Internal CA" --dns ca.example.internal --dns 10.0.0.3 --address :9000 --provisioner admin --password-file /home/step/password --provisioner-password-file /home/step/provisioner-password
+podman run --rm --read-only --cap-drop=ALL \
+  --security-opt=no-new-privileges \
+  -v stepca-init:/home/step \
+  docker.io/smallstep/step-ca:0.30.2 \
+  step ca init \
+    --deployment-type standalone \
+    --name "Example Internal CA" \
+    --dns ca.example.internal \
+    --dns 10.0.0.3 \
+    --address :9000 \
+    --provisioner admin \
+    --password-file /home/step/password \
+    --provisioner-password-file /home/step/provisioner-password
 ```
 
 - `--rm --read-only --cap-drop=ALL --security-opt=no-new-privileges`：同步驟 5
@@ -81,7 +101,8 @@ podman run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges -v s
 
 ```bash
 INIT=$(podman volume inspect stepca-init --format '{{.Mountpoint}}')
-podman unshare sh -c "jq '.dnsNames += [\"127.0.0.1\"] | .authority.claims = {minTLSCertDuration: \"5m\", maxTLSCertDuration: \"720h\", defaultTLSCertDuration: \"720h\", allowRenewalAfterExpiry: true}' $INIT/config/ca.json > $INIT/config/ca.json.new && mv $INIT/config/ca.json.new $INIT/config/ca.json && chown 1000:1000 $INIT/config/ca.json"
+podman unshare sh -c \
+  "jq '.dnsNames += [\"127.0.0.1\"] | .authority.claims = {minTLSCertDuration: \"5m\", maxTLSCertDuration: \"720h\", defaultTLSCertDuration: \"720h\", allowRenewalAfterExpiry: true}' $INIT/config/ca.json > $INIT/config/ca.json.new && mv $INIT/config/ca.json.new $INIT/config/ca.json && chown 1000:1000 $INIT/config/ca.json"
 ```
 
 - `INIT`：暫存 volume 在主機上的路徑，後續步驟沿用
@@ -95,7 +116,8 @@ podman unshare sh -c "jq '.dnsNames += [\"127.0.0.1\"] | .authority.claims = {mi
 ## 8. 把公開的 Root 與 Intermediate 憑證放到正式的憑證 volume
 
 ```bash
-podman unshare cp -a "$INIT/certs/." "$(podman volume inspect stepca-certs --format '{{.Mountpoint}}')/"
+podman unshare cp -a "$INIT/certs/." \
+  "$(podman volume inspect stepca-certs --format '{{.Mountpoint}}')/"
 ```
 
 - `cp -a`：保留擁有者與權限
@@ -105,7 +127,9 @@ podman unshare cp -a "$INIT/certs/." "$(podman volume inspect stepca-certs --for
 
 ```bash
 mkdir -p ~/.config/containers/systemd
-podman unshare sh -c "cd $INIT/config && printf 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: stepca-config\ndata:\n  ca.json: |\n' && sed 's/^/    /' ca.json && printf '  defaults.json: |\n' && sed 's/^/    /' defaults.json" > ~/.config/containers/systemd/stepca-configmap.yaml
+podman unshare sh -c \
+  "cd $INIT/config && printf 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: stepca-config\ndata:\n  ca.json: |\n' && sed 's/^/    /' ca.json && printf '  defaults.json: |\n' && sed 's/^/    /' defaults.json" \
+  > ~/.config/containers/systemd/stepca-configmap.yaml
 ```
 
 - `~/.config/containers/systemd`：rootless Quadlet 目錄
@@ -116,7 +140,10 @@ podman unshare sh -c "cd $INIT/config && printf 'apiVersion: v1\nkind: ConfigMap
 ## 10. 把 CA 執行時需要的機敏資料存成 podman secret，內容不落地也不顯示
 
 ```bash
-podman secret exists stepca-secrets || podman unshare sh -c "cd $INIT && printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: stepca-secrets\ndata:\n  password: %s\n  intermediate_ca_key: %s\n  provisioner-password: %s\n' \$(base64 -w0 password) \$(base64 -w0 secrets/intermediate_ca_key) \$(base64 -w0 provisioner-password)" | podman kube play -
+podman secret exists stepca-secrets \
+  || podman unshare sh -c \
+    "cd $INIT && printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: stepca-secrets\ndata:\n  password: %s\n  intermediate_ca_key: %s\n  provisioner-password: %s\n' \$(base64 -w0 password) \$(base64 -w0 secrets/intermediate_ca_key) \$(base64 -w0 provisioner-password)" \
+  | podman kube play -
 ```
 
 - `podman secret exists stepca-secrets ||`：已存在就略過
@@ -130,7 +157,10 @@ podman secret exists stepca-secrets || podman unshare sh -c "cd $INIT && printf 
 ## 11. 把 Root 私鑰另外保存，與 CA 執行時使用的機敏資料分開
 
 ```bash
-podman secret exists stepca-root-key || podman unshare sh -c "cd $INIT && printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: stepca-root-key\ndata:\n  root_ca_key: %s\n' \$(base64 -w0 secrets/root_ca_key)" | podman kube play -
+podman secret exists stepca-root-key \
+  || podman unshare sh -c \
+    "cd $INIT && printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: stepca-root-key\ndata:\n  root_ca_key: %s\n' \$(base64 -w0 secrets/root_ca_key)" \
+  | podman kube play -
 ```
 
 - `stepca-root-key`：secret 名稱，只保存、不掛進容器

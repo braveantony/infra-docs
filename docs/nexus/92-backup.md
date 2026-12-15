@@ -44,7 +44,10 @@ chmod 0600 "$B"/*.tar
 ## 4. 備份 Pod YAML、ConfigMap、Quadlet 單元與 containers.conf
 
 ```bash
-cp -p ~/.config/containers/systemd/nexus.yaml ~/.config/containers/systemd/nexus-config.yaml ~/.config/containers/systemd/nexus-nginx-main.yaml ~/.config/containers/systemd/nexus-nginx-site.yaml ~/.config/containers/systemd/nexus.kube ~/.config/containers/containers.conf "$B/"
+cp -p ~/.config/containers/systemd/nexus.yaml ~/.config/containers/systemd/nexus-config.yaml \
+  ~/.config/containers/systemd/nexus-nginx-main.yaml \
+  ~/.config/containers/systemd/nexus-nginx-site.yaml ~/.config/containers/systemd/nexus.kube \
+  ~/.config/containers/containers.conf "$B/"
 chmod 0600 "$B"/*.yaml "$B"/*.kube "$B"/*.conf
 ```
 
@@ -58,7 +61,12 @@ chmod 0600 "$B"/*.yaml "$B"/*.kube "$B"/*.conf
 
 
 ```bash
-for n in $(podman secret ls --format '{{.Name}}'); do (umask 077; podman secret inspect --showsecret --format '{{.SecretData}}' "$n" > "$B/secret-$n.yaml"); done
+for n in $(podman secret ls --format '{{.Name}}'); do
+  (
+    umask 077
+    podman secret inspect --showsecret --format '{{.SecretData}}' "$n" > "$B/secret-$n.yaml"
+  )
+done
 ```
 
 - `podman secret ls --format '{{.Name}}'`：列出所有 secret 名稱，逐一備份
@@ -69,7 +77,12 @@ for n in $(podman secret ls --format '{{.Name}}'); do (umask 077; podman secret 
 
 ```bash
 systemctl --user start nexus.service
-for i in $(seq 1 60); do curl -sf --cacert ~/root_ca.crt -o /dev/null https://nexus.example.internal/service/rest/v1/status && break; sleep 5; done
+for i in $(seq 1 60); do
+  curl -sf --cacert ~/root_ca.crt \
+    -o /dev/null https://nexus.example.internal/service/rest/v1/status \
+    && break
+  sleep 5
+done
 systemctl --user is-active nexus.service
 ```
 

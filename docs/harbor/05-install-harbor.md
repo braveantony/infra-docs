@@ -13,7 +13,8 @@ sidebar_position: 5
 
 ```bash
 cd /var/tmp
-curl -sSfLO https://github.com/goharbor/harbor/releases/download/v2.15.5/harbor-offline-installer-v2.15.5.tgz
+curl -sSfLO \
+  https://github.com/goharbor/harbor/releases/download/v2.15.5/harbor-offline-installer-v2.15.5.tgz
 ```
 
 - `cd /var/tmp`：下載到 /var/tmp
@@ -25,7 +26,9 @@ curl -sSfLO https://github.com/goharbor/harbor/releases/download/v2.15.5/harbor-
 ## 2. 驗證安裝包完整性
 
 ```bash
-echo "18f9d4c47ad603743591e814b6c32136532ba7670132a94f4d9661f0fe46882c  harbor-offline-installer-v2.15.5.tgz" | sha256sum -c -
+echo \
+  "18f9d4c47ad603743591e814b6c32136532ba7670132a94f4d9661f0fe46882c  harbor-offline-installer-v2.15.5.tgz" \
+  | sha256sum -c -
 ```
 
 - `18f9d4c4...882c`：GitHub release 公布的 sha256
@@ -44,8 +47,10 @@ ls /opt/harbor
 
 ```bash
 install -d -m 0700 /etc/harbor/secrets
-[ -s /etc/harbor/secrets/admin-password ] || (umask 077; printf 'Hb%s1\n' "$(openssl rand -hex 12)" > /etc/harbor/secrets/admin-password)
-[ -s /etc/harbor/secrets/db-password ] || (umask 077; openssl rand -hex 16 > /etc/harbor/secrets/db-password)
+[ -s /etc/harbor/secrets/admin-password ] \
+  || (umask 077; printf 'Hb%s1\n' "$(openssl rand -hex 12)" > /etc/harbor/secrets/admin-password)
+[ -s /etc/harbor/secrets/db-password ] \
+  || (umask 077; openssl rand -hex 16 > /etc/harbor/secrets/db-password)
 ls -l /etc/harbor/secrets
 ```
 
@@ -62,9 +67,15 @@ cd /opt/harbor
 cp harbor.yml.tmpl harbor.yml
 sed -i 's|^hostname: .*|hostname: harbor.example.internal|' harbor.yml
 sed -i '/^http:/,/^  port: 80/ s|^|#|' harbor.yml
-sed -i 's|^  certificate: .*|  certificate: /etc/harbor/pki/harbor.crt|; s|^  private_key: .*|  private_key: /etc/harbor/pki/harbor.key|' harbor.yml
-sed -i "s|^harbor_admin_password: .*|harbor_admin_password: $(cat /etc/harbor/secrets/admin-password)|" harbor.yml
-sed -i "/^database:/,/^  password:/ s|^  password: .*|  password: $(cat /etc/harbor/secrets/db-password)|" harbor.yml
+sed -i \
+  's|^  certificate: .*|  certificate: /etc/harbor/pki/harbor.crt|; s|^  private_key: .*|  private_key: /etc/harbor/pki/harbor.key|' \
+  harbor.yml
+sed -i \
+  "s|^harbor_admin_password: .*|harbor_admin_password: $(cat /etc/harbor/secrets/admin-password)|" \
+  harbor.yml
+sed -i \
+  "/^database:/,/^  password:/ s|^  password: .*|  password: $(cat /etc/harbor/secrets/db-password)|" \
+  harbor.yml
 sed -i 's|^data_volume: .*|data_volume: /var/lib/harbor|' harbor.yml
 ```
 
@@ -78,7 +89,9 @@ sed -i 's|^data_volume: .*|data_volume: /var/lib/harbor|' harbor.yml
 ## 6. 啟用 Harbor 的 metrics
 
 ```bash
-sed -i 's|^# metric:|metric:|; s|^#   enabled: false|  enabled: true|; s|^#   port: 9090|  port: 9090|; s|^#   path: /metrics|  path: /metrics|' harbor.yml
+sed -i \
+  's|^# metric:|metric:|; s|^#   enabled: false|  enabled: true|; s|^#   port: 9090|  port: 9090|; s|^#   path: /metrics|  path: /metrics|' \
+  harbor.yml
 ```
 
 - 取消範本中 metric 區塊的註解
@@ -88,7 +101,9 @@ sed -i 's|^# metric:|metric:|; s|^#   enabled: false|  enabled: true|; s|^#   po
 ## 7. 將 Trivy 設為離線模式
 
 ```bash
-sed -i 's|^  skip_update: false|  skip_update: true|; s|^  skip_java_db_update: false|  skip_java_db_update: true|; s|^  offline_scan: false|  offline_scan: true|' harbor.yml
+sed -i \
+  's|^  skip_update: false|  skip_update: true|; s|^  skip_java_db_update: false|  skip_java_db_update: true|; s|^  offline_scan: false|  offline_scan: true|' \
+  harbor.yml
 sed -n '/^trivy:/,/^  timeout/p' harbor.yml | grep -v '^ *#'
 ```
 
@@ -104,7 +119,10 @@ sed -n '/^trivy:/,/^  timeout/p' harbor.yml | grep -v '^ *#'
 
 
 ```bash
-grep -q '^storage_service:' harbor.yml || printf '\nstorage_service:\n  ca_bundle: /etc/pki/ca-trust/source/anchors/internal-root-ca.crt\n' >> harbor.yml
+grep -q '^storage_service:' harbor.yml \
+  || printf \
+    '\nstorage_service:\n  ca_bundle: /etc/pki/ca-trust/source/anchors/internal-root-ca.crt\n' \
+    >> harbor.yml
 sed -n '/^storage_service:/,/ca_bundle/p' harbor.yml
 ```
 
@@ -124,7 +142,10 @@ chmod 0600 harbor.yml
 ## 10. 檢查設定檔的修改結果
 
 ```bash
-grep -nE '^(hostname|#http|#  port|https|  port|  certificate|  private_key|harbor_admin_password|data_volume|metric|  enabled|  path)' harbor.yml | sed -E 's/(harbor_admin_password: ).*/\1***/'
+grep -nE \
+  '^(hostname|#http|#  port|https|  port|  certificate|  private_key|harbor_admin_password|data_volume|metric|  enabled|  path)' \
+  harbor.yml \
+  | sed -E 's/(harbor_admin_password: ).*/\1***/'
 sed -n '/^database:/,/^  password:/p' harbor.yml | sed -E 's/(password: ).*/\1***/'
 grep -A4 '^log:' harbor.yml
 ```
@@ -167,8 +188,10 @@ YAML
 
 ```bash
 firewall-cmd --permanent --direct --add-chain ipv4 filter DOCKER-USER
-firewall-cmd --permanent --direct --add-rule ipv4 filter DOCKER-USER 0 -i ens18 -p tcp -m conntrack --ctorigdstport 9090 --ctdir ORIGINAL ! -s 10.0.0.0/24 -j DROP
-firewall-cmd --permanent --direct --add-rule ipv4 filter DOCKER-USER 0 -i harbor0 ! -o harbor0 -m conntrack --ctstate NEW -j DROP
+firewall-cmd --permanent --direct --add-rule ipv4 filter DOCKER-USER 0 -i ens18 -p tcp \
+  -m conntrack --ctorigdstport 9090 --ctdir ORIGINAL ! -s 10.0.0.0/24 -j DROP
+firewall-cmd --permanent --direct --add-rule ipv4 filter DOCKER-USER 0 -i harbor0 ! -o harbor0 \
+  -m conntrack --ctstate NEW -j DROP
 firewall-cmd --reload
 firewall-cmd --direct --get-all-rules
 ```
@@ -196,7 +219,10 @@ firewall-cmd --direct --get-all-rules
 
 
 ```bash
-for i in $(seq 1 36); do grep -q -e Restarting -e starting <<<"$(docker compose ps --format '{{.Status}}')" || break; sleep 5; done
+for i in $(seq 1 36); do
+  grep -q -e Restarting -e starting <<<"$(docker compose ps --format '{{.Status}}')" || break
+  sleep 5
+done
 docker compose ps --format 'table {{.Name}}\t{{.Status}}'
 ```
 
@@ -212,7 +238,8 @@ docker compose ps --format 'table {{.Name}}\t{{.Status}}'
 ## 15. 確認 Harbor 網路與發布的埠符合設定
 
 ```bash
-docker network inspect harbor_harbor --format '{{.Name}} bridge={{index .Options "com.docker.network.bridge.name"}}'
+docker network inspect harbor_harbor --format \
+  '{{.Name}} bridge={{index .Options "com.docker.network.bridge.name"}}'
 docker port nginx
 ```
 
