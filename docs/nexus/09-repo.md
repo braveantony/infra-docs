@@ -1,9 +1,9 @@
 ---
-title: "第 9 章 建立 raw-hosted 儲存庫並套用清除政策"
+title: "第 9 章 建立 raw 儲存庫"
 sidebar_position: 9
 ---
 
-# 第 9 章　建立 raw-hosted 儲存庫並套用清除政策
+# 第 9 章　建立 raw 儲存庫
 
 :::info 執行位置
 主機 `10.0.0.72`，身分 `nexus`。本頁指令與 Nexus Repository 驗證時錄影執行的指令檔相同（`nexus/steps/09-repo.sh`）。

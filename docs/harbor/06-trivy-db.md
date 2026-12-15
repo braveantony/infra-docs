@@ -1,9 +1,9 @@
 ---
-title: "第 6 章 準備並載入 Trivy 漏洞資料庫（離線）"
+title: "第 6 章 載入 Trivy 漏洞資料庫"
 sidebar_position: 6
 ---
 
-# 第 6 章　準備並載入 Trivy 漏洞資料庫（離線）
+# 第 6 章　載入 Trivy 漏洞資料庫
 
 :::info 執行位置
 主機 `10.0.0.71`，身分 `root`。本頁指令與 Harbor 驗證時錄影執行的指令檔相同（`harbor/steps/06-trivy-db.sh`）。

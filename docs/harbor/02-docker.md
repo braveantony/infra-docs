@@ -1,9 +1,9 @@
 ---
-title: "第 2 章 安裝 Docker CE（官方套件庫）"
+title: "第 2 章 安裝 Docker CE"
 sidebar_position: 2
 ---
 
-# 第 2 章　安裝 Docker CE（官方套件庫）
+# 第 2 章　安裝 Docker CE
 
 :::info 執行位置
 主機 `10.0.0.71`，身分 `root`。本頁指令與 Harbor 驗證時錄影執行的指令檔相同（`harbor/steps/02-docker.sh`）。

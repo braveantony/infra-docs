@@ -1,9 +1,9 @@
 ---
-title: "第 3 章 以 Pod YAML 定義服務並轉成 Quadlet 啟動"
+title: "第 3 章 啟動 Step CA 服務"
 sidebar_position: 3
 ---
 
-# 第 3 章　以 Pod YAML 定義服務並轉成 Quadlet 啟動
+# 第 3 章　啟動 Step CA 服務
 
 :::info 執行位置
 主機 `10.0.0.3`，身分 `stepca`。本頁指令與 Step CA 驗證時錄影執行的指令檔相同（`stepca/steps/03-service.sh`）。

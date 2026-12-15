@@ -1,9 +1,9 @@
 ---
-title: "附錄 D 從備份還原（主機重建或資料毀損時）"
+title: "附錄 D 從備份還原"
 sidebar_position: 14
 ---
 
-# 附錄 D　從備份還原（主機重建或資料毀損時）
+# 附錄 D　從備份還原
 
 :::info 執行位置
 主機 `10.0.0.72`，身分 `nexus`。本頁指令與 Nexus Repository 驗證時錄影執行的指令檔相同（`nexus/steps/93-restore.sh`）。
@@ -13,6 +13,9 @@ sidebar_position: 14
 :::
 
 ## 1. 確認還原的前提條件，並檢查備份完整
+
+
+主機重建或資料毀損時使用
 
 
 前提：已重做第 1、2 章（帳號、subuid、linger、443 埠權限、防火牆、podlet），並把備份目錄放回 ~/backup/&lt;時間>
@@ -30,7 +33,7 @@ B=$(ls -1d ~/backup/*/ | sort | tail -n 1); B=${B%/}; echo "restore from: $B"
 - `B=$(ls -1d ~/backup/*/ | sort | tail -n 1); B=${B%/}`：取時間最新的備份目錄，去掉結尾的斜線
 - `sha256sum -c SHA256SUMS`：以校驗檔確認備份完整；校驗檔是把備份搬到異地時產生的（nexus/verify/v07b-offhost-copy.sh），只有第 92 章的備份沒有這個檔，需先照 v07b 第 2 步產生
 
-## 2. 確認服務沒有在跑（還原途中不可啟動）
+## 2. 確認服務沒有在跑
 
 ```bash
 systemctl --user stop nexus.service 2>/dev/null || true
@@ -116,7 +119,7 @@ podman secret ls
 - `n=${n#secret-}`：從檔名取出 secret 名稱
 - `podman secret exists "$n" || podman kube play "$f"`：不存在才經 podman kube play 建立，內容不顯示
 
-## 8. 讓 Nexus 讀得到 secret 加密金鑰檔（與第 6 章相同）
+## 8. 讓 Nexus 讀得到 secret 加密金鑰檔
 
 ```bash
 cd ~/.config/containers/systemd

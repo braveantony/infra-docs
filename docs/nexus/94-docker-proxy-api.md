@@ -1,9 +1,9 @@
 ---
-title: "附錄 E 以 API 建立第 10 章的 Docker Hub proxy 設定（自動化重建用，結果與第 10 章網頁操作相同；執行後再跑第 10 章第 6 步驗證）"
+title: "附錄 E 以 API 建立 Docker Hub proxy 設定"
 sidebar_position: 15
 ---
 
-# 附錄 E　以 API 建立第 10 章的 Docker Hub proxy 設定（自動化重建用，結果與第 10 章網頁操作相同；執行後再跑第 10 章第 6 步驗證）
+# 附錄 E　以 API 建立 Docker Hub proxy 設定
 
 :::info 執行位置
 主機 `10.0.0.72`，身分 `nexus`。本頁指令與 Nexus Repository 驗證時錄影執行的指令檔相同（`nexus/steps/94-docker-proxy-api.sh`）。
@@ -13,6 +13,9 @@ sidebar_position: 15
 :::
 
 ## 1. 確認 Docker Hub 帳號與 token 已存成 podman secret，並準備 API 呼叫環境
+
+
+自動化重建用，結果與第 10 章網頁操作相同；執行後再跑第 10 章第 6 步驗證
 
 
 前提：操作者已在 nexus 帳號以 podman secret「nexus-dockerhub」存入 Docker Hub 帳號與 Personal Access Token（權限 Public Repo Read-only），指令如下，輸入時不顯示：

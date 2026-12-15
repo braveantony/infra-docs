@@ -1,9 +1,9 @@
 ---
-title: "第 2 章 初始化 CA 並分離設定、憑證、機敏資料"
+title: "第 2 章 初始化 CA"
 sidebar_position: 2
 ---
 
-# 第 2 章　初始化 CA 並分離設定、憑證、機敏資料
+# 第 2 章　初始化 CA
 
 :::info 執行位置
 主機 `10.0.0.3`，身分 `stepca`。本頁指令與 Step CA 驗證時錄影執行的指令檔相同（`stepca/steps/02-init-ca.sh`）。

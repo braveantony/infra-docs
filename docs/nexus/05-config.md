@@ -1,9 +1,9 @@
 ---
-title: "第 5 章 準備資料 volume 與設定檔（ConfigMap）"
+title: "第 5 章 準備資料 volume 與設定檔"
 sidebar_position: 5
 ---
 
-# 第 5 章　準備資料 volume 與設定檔（ConfigMap）
+# 第 5 章　準備資料 volume 與設定檔
 
 :::info 執行位置
 主機 `10.0.0.72`，身分 `nexus`。本頁指令與 Nexus Repository 驗證時錄影執行的指令檔相同（`nexus/steps/05-config.sh`）。
@@ -108,7 +108,7 @@ grep -c '<maxHistory>90<' ~/.config/containers/systemd/nexus-config.yaml || true
 - `> ~/.config/containers/systemd/nexus-config.yaml`：輸出的 ConfigMap 檔
 - `grep -c '<maxHistory>30<'`、`grep -c '<maxHistory>90<' || true`：確認已改成 30、不再有 90（計數為 0 時 grep 回傳非 0，`|| true` 讓步驟繼續）
 
-## 6. 產生 nginx 主設定的 ConfigMap（變動少）
+## 6. 產生 nginx 主設定的 ConfigMap
 
 ```bash
 cat > ~/.config/containers/systemd/nexus-nginx-main.yaml <<'YAML'
@@ -141,7 +141,7 @@ YAML
 - `*_temp_path /tmp/...`：暫存路徑都放在 /tmp
 - `include /etc/nginx-site/*.conf`：引用另一個唯讀 volume 內的站台設定
 
-## 7. 產生 nginx 站台設定的 ConfigMap（經常變動，獨立 volume，可不重啟套用）
+## 7. 產生 nginx 站台設定的 ConfigMap
 
 ```bash
 cat > ~/.config/containers/systemd/nexus-nginx-site.yaml <<'YAML'

@@ -1,9 +1,9 @@
 ---
-title: "第 5 章 安裝 Harbor v2.15.5（離線網路，含 Trivy 離線模式與 metrics）"
+title: "第 5 章 安裝 Harbor"
 sidebar_position: 5
 ---
 
-# 第 5 章　安裝 Harbor v2.15.5（離線網路，含 Trivy 離線模式與 metrics）
+# 第 5 章　安裝 Harbor
 
 :::info 執行位置
 主機 `10.0.0.71`，身分 `root`。本頁指令與 Harbor 驗證時錄影執行的指令檔相同（`harbor/steps/05-install-harbor.sh`）。

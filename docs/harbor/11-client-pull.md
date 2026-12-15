@@ -1,9 +1,9 @@
 ---
-title: "第 11 章 Client 經 Harbor proxy cache 拉取 Docker Hub 映像檔"
+title: "第 11 章 Client 拉取 Docker Hub 映像檔"
 sidebar_position: 11
 ---
 
-# 第 11 章　Client 經 Harbor proxy cache 拉取 Docker Hub 映像檔
+# 第 11 章　Client 拉取 Docker Hub 映像檔
 
 :::info 執行位置
 主機 `10.0.0.3`，身分 `ops`。本頁指令與 Harbor 驗證時錄影執行的指令檔相同（`harbor/steps/11-client-pull.sh`）。

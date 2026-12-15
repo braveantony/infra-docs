@@ -1,9 +1,9 @@
 ---
-title: "第 9 章 Proxy Cache：Harbor 經由 Nexus 拉取 Docker Hub 映像檔（網頁操作；Harbor 仍然不能直接上網）"
+title: "第 9 章 Harbor 經由 Nexus 拉取 Docker Hub 映像檔"
 sidebar_position: 9
 ---
 
-# 第 9 章　Proxy Cache：Harbor 經由 Nexus 拉取 Docker Hub 映像檔（網頁操作；Harbor 仍然不能直接上網）
+# 第 9 章　Harbor 經由 Nexus 拉取 Docker Hub 映像檔
 
 :::info 執行位置
 主機 `10.0.0.71`，身分 `root`。本章以網頁操作。編號步驟對應截圖上的紅框「步驟N」；截圖來自驗證時以無頭瀏覽器實際照本章步驟點選建立的錄影存證（`ui-shots/harbor-09-gui.js`），最後一步的指令與錄影執行的指令檔相同（`harbor/steps/09-proxy-cache.sh`）。
@@ -168,7 +168,7 @@ Harbor 建立 proxy cache 專案時會自動產生一條規則（保留 7 天內
 
 *畫面：確認保留政策排程*
 
-## 8. 設定垃圾回收（GC）排程，釋放保留政策刪除後的磁碟空間
+## 8. 設定垃圾回收排程，釋放保留政策刪除後的磁碟空間
 
 
 保留政策只刪除映像檔的參照，磁碟空間要等 GC 才真正釋放；每週日 04:00 執行（在每天 03:00 的保留政策之後）。

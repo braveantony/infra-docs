@@ -1,9 +1,9 @@
 ---
-title: "第 7 章 接受 CE 授權、更換 admin 密碼、關閉匿名存取"
+title: "第 7 章 完成 Nexus 初始管理設定"
 sidebar_position: 7
 ---
 
-# 第 7 章　接受 CE 授權、更換 admin 密碼、關閉匿名存取
+# 第 7 章　完成 Nexus 初始管理設定
 
 :::info 執行位置
 主機 `10.0.0.72`，身分 `nexus`。本頁指令與 Nexus Repository 驗證時錄影執行的指令檔相同（`nexus/steps/07-admin.sh`）。
@@ -41,7 +41,7 @@ podman exec nexus-nexus ls -l /nexus-data/admin.password
 
 - `/nexus-data/admin.password`：首次使用的 admin 密碼，存在資料 volume；`ls -l` 只確認檔案存在，不顯示內容
 
-## 3. 接受 Nexus Community Edition 授權條款，並確認強制遙測（telemetry）
+## 3. 接受 Nexus 授權條款並確認強制遙測
 
 
 授權條款全文見 https://links.sonatype.com/products/nxrm/ce-eula，維運者須先閱讀

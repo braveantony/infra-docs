@@ -1,9 +1,9 @@
 ---
-title: "附錄 A 以 API 建立第 9 章的 Proxy Cache 設定（自動化重建用，結果與第 9 章網頁操作相同；執行後再跑第 9 章第 9 步驗證）"
+title: "附錄 A 以 API 建立 Proxy Cache 設定"
 sidebar_position: 12
 ---
 
-# 附錄 A　以 API 建立第 9 章的 Proxy Cache 設定（自動化重建用，結果與第 9 章網頁操作相同；執行後再跑第 9 章第 9 步驗證）
+# 附錄 A　以 API 建立 Proxy Cache 設定
 
 :::info 執行位置
 主機 `10.0.0.71`，身分 `root`。本頁指令與 Harbor 驗證時錄影執行的指令檔相同（`harbor/steps/90-proxy-cache-api.sh`）。
@@ -13,6 +13,10 @@ sidebar_position: 12
 :::
 
 ## 1. 設定防火牆，只放行 Harbor 網路連到 Nexus
+
+
+自動化重建用，結果與第 9 章網頁操作相同；執行後再跑第 9 章第 9 步驗證
+
 
 ```bash
 firewall-cmd --permanent --direct --add-rule ipv4 filter DOCKER-USER -1 -i harbor0 \
@@ -151,7 +155,7 @@ api -o /dev/null -X PUT -d \
 - `"trigger":{"kind":"Schedule","settings":{"cron":"0 0 3 * * *"}}`：每天 03:00 執行；Harbor 的 cron 有 6 個欄位，第一欄是秒
 - `"scope":{"level":"project","ref":$PID}`：政策屬於這個專案
 
-## 8. 設定垃圾回收（GC）排程，釋放保留政策刪除後的磁碟空間
+## 8. 設定垃圾回收排程，釋放保留政策刪除後的磁碟空間
 
 
 保留政策只刪除映像檔的參照，磁碟空間要等 GC 才真正釋放。

@@ -40,7 +40,7 @@ Step CA 日常維運、驗證方式與常見問題。
   離線且受控的位置，並從 CA 主機刪除（shred -u）。
 ```
 
-## 疑難排解（建置時實際遇到的問題）
+## 疑難排解
 
 ```text
   症狀  exec container process /usr/local/bin/step-ca: Operation not permitted

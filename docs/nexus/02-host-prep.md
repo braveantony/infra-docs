@@ -1,9 +1,9 @@
 ---
-title: "第 2 章 主機前置：443 埠權限、防火牆與 podlet"
+title: "第 2 章 主機前置準備"
 sidebar_position: 2
 ---
 
-# 第 2 章　主機前置：443 埠權限、防火牆與 podlet
+# 第 2 章　主機前置準備
 
 :::info 執行位置
 主機 `10.0.0.72`，身分 `root`。本頁指令與 Nexus Repository 驗證時錄影執行的指令檔相同（`nexus/steps/02-host-prep.sh`）。
@@ -42,7 +42,7 @@ firewall-cmd --list-services
 - `--reload`：載入永久規則，立即生效
 - `--list-services`：列出目前開放的服務確認
 
-## 3. 安裝 podlet（把 Pod YAML 轉成 Quadlet 單元的工具），並確認下載的檔案沒有被竄改
+## 3. 安裝 podlet 並確認下載的檔案沒有被竄改
 
 ```bash
 D=$(mktemp -d)

@@ -1,9 +1,9 @@
 ---
-title: "第 3 章 設定 step-cli（容器）並信任 Root CA"
+title: "第 3 章 設定 step 用戶端並信任 Root CA"
 sidebar_position: 3
 ---
 
-# 第 3 章　設定 step-cli（容器）並信任 Root CA
+# 第 3 章　設定 step 用戶端並信任 Root CA
 
 :::info 執行位置
 主機 `10.0.0.71`，身分 `root`。本頁指令與 Harbor 驗證時錄影執行的指令檔相同（`harbor/steps/03-step-client.sh`）。

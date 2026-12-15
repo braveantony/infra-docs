@@ -1,9 +1,9 @@
 ---
-title: "附錄 B 修改 ca.json（參考做法：不重啟，送 SIGHUP 重新載入）"
+title: "附錄 B 修改 ca.json 不重啟"
 sidebar_position: 5
 ---
 
-# 附錄 B　修改 ca.json（參考做法：不重啟，送 SIGHUP 重新載入）
+# 附錄 B　修改 ca.json 不重啟
 
 :::info 執行位置
 主機 `10.0.0.3`，身分 `stepca`。本頁指令與 Step CA 驗證時錄影執行的指令檔相同（`stepca/steps/91-config-change-sighup.sh`）。
@@ -13,6 +13,10 @@ sidebar_position: 5
 :::
 
 ## 1. 設定 systemd user 環境變數，進入存放 ConfigMap 的目錄
+
+
+參考做法：不重啟，送 SIGHUP 重新載入
+
 
 ```bash
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
@@ -44,7 +48,7 @@ awk '/^  defaults.json: \|/{f=1;next} /^  [a-z.]+: \|/{f=0} f{sub(/^    /,"");pr
 - `awk`：從 `  ca.json: |` 的下一行開始輸出，遇到下一個 `  <檔名>: |` 停止，並去掉每行開頭的 4 格縮排
 - `ca.json.edit`、`defaults.json.edit`：取出的可編輯檔案
 
-## 4. 修改設定（範例：CA 自身憑證加上一個名稱）
+## 4. 修改設定
 
 ```bash
 jq 'if (.dnsNames | index("localhost")) then . else .dnsNames += ["localhost"] end' \
