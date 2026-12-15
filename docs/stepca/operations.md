@@ -1,6 +1,6 @@
 ---
 title: "Step CA 維運與疑難排解"
-source_sha256: f351277f5d7f
+source_sha256: 1038da2bc7a4
 sidebar_position: 99
 ---
 
@@ -25,9 +25,12 @@ sudo -iu stepca
 | 要做什麼 | 指令 |
 |---|---|
 | 服務狀態 | `systemctl --user status stepca.service` |
+| 自動重啟次數 | `systemctl --user show stepca.service -p NRestarts` |
 | 看 log | `podman logs -f stepca-step-ca` |
 | 健康檢查 | `curl https://ca.example.internal:9000/health` |
 | 查 Root 指紋 | `podman exec stepca-step-ca step certificate fingerprint /home/step/certs/root_ca.crt` |
+
+Pod 異常結束時，systemd 會依 `Restart=always` 自動重啟服務，見第 3 章第 4 步。
 
 volume 的檔案屬於容器內的使用者，要讀寫請透過 `podman exec` 或 `podman unshare`：
 

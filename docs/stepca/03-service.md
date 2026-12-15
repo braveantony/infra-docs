@@ -103,6 +103,7 @@ cd ~/.config/containers/systemd
 podlet --unit-directory --name stepca --install \
   --skip-services-check --overwrite \
   podman kube play --configmap stepca-configmap.yaml stepca.yaml
+printf '\n[Service]\nRestart=always\n' >> stepca.kube
 cat stepca.kube
 ```
 
@@ -112,6 +113,8 @@ cat stepca.kube
 - `--skip-services-check`：略過同名 service 檢查，重跑時不會因 stepca.service 已存在而失敗
 - `--overwrite`：覆寫既有的單元檔
 - `podman kube play --configmap stepca-configmap.yaml stepca.yaml`：要轉換的指令，啟動時帶入 ConfigMap
+- `[Service] Restart=always`：Pod 異常結束時，systemd 自動重新啟動 stepca.service；手動 `systemctl --user stop` 不受影響
+- Pod YAML 的 `restartPolicy: Always` 只會重啟單一容器，整個 Pod 結束時要靠這一行
 
 ## 5. 先建立 pod 但不啟動，讓 podman 產生 secret 與 ConfigMap 的 volume
 
