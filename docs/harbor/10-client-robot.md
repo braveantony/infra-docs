@@ -1,9 +1,9 @@
 ---
-title: "第 10 章 建立 client 拉取用的 robot 帳號，並把 Root CA 與帳號密碼交給 client"
+title: "第 10 章 建立 client 拉取用的 robot 帳號，提供 Root CA 下載，並把帳號密碼交給 client"
 sidebar_position: 10
 ---
 
-# 第 10 章　建立 client 拉取用的 robot 帳號，並把 Root CA 與帳號密碼交給 client
+# 第 10 章　建立 client 拉取用的 robot 帳號，提供 Root CA 下載，並把帳號密碼交給 client
 
 :::info 執行位置
 主機 `10.0.0.71`，身分 `root`。本頁指令與 Harbor 驗證時錄影執行的指令檔相同（`harbor/steps/10-client-robot.sh`）。
@@ -52,14 +52,33 @@ jq -e '.level == "project" and (.disable | not) and .duration == 365 and .permis
 - `${J:-null}`：查不到帳號時以 null 交給 `jq -e`，條件不成立；jq 1.6 收到空輸入時 `-e` 仍回傳 0，會誤印 PASS
 - `expires_at | todate`：把到期時間（Unix 秒數）轉成可讀的日期
 
-## 4. 把 Root CA（公開資料）與 robot 密碼交給 client（.3 的 ops），存成只有 client 帳號可讀的檔案
+## 4. 讓 client 能從 Harbor API 下載內部 Root CA，並顯示要交給 client 核對的指紋
+
+
+Harbor 的 /api/v2.0/systeminfo/getcert 回傳 ca_download/ca.crt；用 Step CA 簽發的憑證時 Harbor 不會放這個檔案，要自己放
+
 
 ```bash
-cat /etc/pki/ca-trust/source/anchors/internal-root-ca.crt | sudo -u ops ssh 10.0.0.3 'mkdir -p -m 700 ~/harbor-client && cat > ~/harbor-client/root_ca.crt'
-cat /etc/harbor/secrets/robot-client-pull | sudo -u ops ssh 10.0.0.3 'umask 077; cat > ~/harbor-client/robot-client-pull'
+install -d -m 0755 /var/lib/harbor/ca_download
+install -m 0644 /etc/pki/ca-trust/source/anchors/internal-root-ca.crt /var/lib/harbor/ca_download/ca.crt
+curl -sS --cacert /etc/pki/ca-trust/source/anchors/internal-root-ca.crt https://harbor.example.internal/api/v2.0/systeminfo/getcert | cmp - /etc/pki/ca-trust/source/anchors/internal-root-ca.crt && echo "PASS: Harbor API serves the internal Root CA"
+openssl x509 -in /var/lib/harbor/ca_download/ca.crt -noout -subject -enddate -fingerprint -sha256
+```
+
+- `/var/lib/harbor/ca_download/`：harbor.yml 的 `data_volume`（/var/lib/harbor）下的目錄，唯讀掛進 core 容器的 `/etc/core/ca/`
+- `install -m 0644`：Root CA 是公開資料，任何人都可讀；放好後立即生效，不需重啟 Harbor
+- `getcert`：不需登入即可下載；網頁上的「REGISTRY CERTIFICATE」下載按鈕也是這個檔案
+- `cmp -`：確認 API 回傳的內容與 Root CA 檔案逐位元組相同
+- `-fingerprint -sha256`：Root CA 指紋；以可信的管道（當面、內部 wiki、本手冊）交給 client，client 下載後逐字比對
+- `-enddate`：Root CA 到期日；Root CA 換發後要重做本步驟
+
+## 5. 把 robot 密碼交給 client（.3 的 ops），存成只有 client 帳號可讀的檔案
+
+```bash
+cat /etc/harbor/secrets/robot-client-pull | sudo -u ops ssh 10.0.0.3 'mkdir -p -m 700 ~/harbor-client && umask 077 && cat > ~/harbor-client/robot-client-pull'
 sudo -u ops ssh -n 10.0.0.3 'ls -l ~/harbor-client; echo "secret length=$(tr -d "\n" < ~/harbor-client/robot-client-pull | wc -c)"'
 ```
 
-- `sudo -u ops ssh`：以有 client SSH 金鑰的管理帳號連線；`| ssh ... 'cat > ...'`：內容經 SSH 管線傳遞，不經過指令列、不留在其他主機
+- `sudo -u ops ssh`：以有 client SSH 金鑰的管理帳號連線；`| ssh ... 'cat > ...'`：密碼經 SSH 管線傳遞，不經過指令列、不留在其他主機
 - `mkdir -m 700`、`umask 077`：目錄與密碼檔只有 client 帳號可讀
 - 沒有 SSH 連線時，可改用其他安全管道交付；密碼不要經由聊天或郵件傳送
