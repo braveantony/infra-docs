@@ -7,10 +7,11 @@ sidebar_position: 99
 
 Harbor 日常維運、驗證方式與常見問題。
 
-## 附錄 A  Client 信任 Root CA
+## 附錄 B  Client 信任 Root CA
 
 ```text
 Root CA 只要信任一次，之後 Harbor 憑證怎麼續簽都不需要再改 client。
+第 11 章第 2 步以 rootless podman 為例；其他工具與作業系統的做法如下。
 Root CA 檔案可從 Harbor 主機取得：/etc/pki/ca-trust/source/anchors/internal-root-ca.crt
 也可從 CA 下載後核對指紋（指紋以 CA 主機上顯示的為準）：
   curl -sk https://ca.example.internal:9000/roots.pem -o internal-root-ca.crt
@@ -44,7 +45,7 @@ Root CA 檔案可從 Harbor 主機取得：/etc/pki/ca-trust/source/anchors/inte
     sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain internal-root-ca.crt
 ```
 
-## 附錄 B  維運
+## 附錄 C  維運
 
 ```text
   Harbor 狀態        systemctl status harbor.service
@@ -68,12 +69,16 @@ Root CA 檔案可從 Harbor 主機取得：/etc/pki/ca-trust/source/anchors/inte
                      以 metadata.json 的 UpdatedAt 確認資料庫日期
   升級 Harbor 時     trivy-adapter 內建的 Trivy 版本可能改變，準備端下載資料庫所用的
                      aquasec/trivy 版本要跟著改（docker exec trivy-adapter trivy --version）
+  client robot 帳號  robot$dockerhub+client-pull 只能從 dockerhub 專案拉取，365 天後到期；
+                     到期前重跑第 10 章（刪除舊帳號、建立新帳號並把新密碼交給 client），
+                     再於 client 重做第 11 章第 3 步登入。密碼疑似外洩時也照這樣換發。
+                     要給其他 client 不同帳號時，把第 10 章的 "name" 換成別的名稱
   掃描與 SBOM        網頁：Projects → 專案 → 映像檔 → SCAN VULNERABILITY / GENERATE SBOM
                      API：POST .../artifacts/<tag>/scan
                           弱點掃描 body 免填；SBOM body 為 {"scan_type":"sbom"}
 ```
 
-## 附錄 C  驗證腳本（harbor/verify/）
+## 附錄 D  驗證腳本（harbor/verify/）
 
 ```text
   v00-browser-image.sh   在 client（.3）建立 headless Chromium 檢查映像檔
@@ -99,7 +104,7 @@ Root CA 檔案可從 Harbor 主機取得：/etc/pki/ca-trust/source/anchors/inte
                          保留政策試跑與 GC 都成功
 ```
 
-## 附錄 D  疑難排解（建置時實際遇到的問題）
+## 附錄 E  疑難排解（建置時實際遇到的問題）
 
 ```text
   症狀  harbor.yml 已註解 http，80 仍然對外

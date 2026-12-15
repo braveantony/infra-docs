@@ -54,7 +54,9 @@ flowchart TD
   nexus --> nproxy[Nexus 第 10 章：Docker Hub proxy、harbor-pull 帳號]
   harbor --> hproxy[Harbor 第 9 章：proxy cache 專案]
   nproxy --> hproxy
-  hproxy --> verify[執行驗證腳本、對照檢查清單]
+  hproxy --> robot[Harbor 第 10 章：client 用的唯讀 robot 帳號]
+  robot --> client[Harbor 第 11 章：client 拉取 Docker Hub 映像檔]
+  client --> verify[執行驗證腳本、對照檢查清單]
 ```
 
 ## 詳細步驟
@@ -112,7 +114,9 @@ flowchart TD
 - **怎麼做**：
   1. 執行 Nexus 第 10 章。
   2. 再執行 [Harbor 第 9 章](harbor/09-proxy-cache.md)。
-- **產出**：用戶端可以拉取 `harbor.example.internal/dockerhub/<映像檔>`。
+  3. 執行 [Harbor 第 10 章](harbor/10-client-robot.md)，建立只能拉取 dockerhub 專案的 robot 帳號，並把 Root CA 與帳號密碼交給 client。
+  4. 在 client 執行 [Harbor 第 11 章](harbor/11-client-pull.md)：信任 Root CA、以 robot 帳號登入、拉取映像檔。
+- **產出**：用戶端以 robot 帳號拉取 `harbor.example.internal/dockerhub/<映像檔>`，例如 `docker.io/library/alpine:3.21` 寫成 `harbor.example.internal/dockerhub/library/alpine:3.21`。
 
 ### 步驟 7：驗證
 
