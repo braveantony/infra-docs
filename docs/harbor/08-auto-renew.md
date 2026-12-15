@@ -1,9 +1,9 @@
 ---
-title: "第 8 章 憑證自動續簽（systemd timer + step ca renew）"
+title: "第 8 章 憑證自動續簽"
 sidebar_position: 8
 ---
 
-# 第 8 章　憑證自動續簽（systemd timer + step ca renew）
+# 第 8 章　憑證自動續簽
 
 :::info 執行位置
 主機 `10.0.0.71`，身分 `root`。本頁指令與 Harbor 驗證時錄影執行的指令檔相同（`harbor/steps/08-auto-renew.sh`）。

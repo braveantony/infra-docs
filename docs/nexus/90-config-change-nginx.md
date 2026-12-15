@@ -1,9 +1,9 @@
 ---
-title: "附錄 A 修改 nginx 站台設定（檢查通過才 SIGHUP 重新載入，不重啟）"
+title: "附錄 A 修改 nginx 站台設定"
 sidebar_position: 11
 ---
 
-# 附錄 A　修改 nginx 站台設定（檢查通過才 SIGHUP 重新載入，不重啟）
+# 附錄 A　修改 nginx 站台設定
 
 :::info 執行位置
 主機 `10.0.0.72`，身分 `nexus`。本頁指令與 Nexus Repository 驗證時錄影執行的指令檔相同（`nexus/steps/90-config-change-nginx.sh`）。
@@ -13,6 +13,10 @@ sidebar_position: 11
 :::
 
 ## 1. 修改前先備份站台設定，並記下 nginx 容器的啟動時間
+
+
+設定檢查通過才送 SIGHUP 重新載入，不重啟服務
+
 
 ```bash
 export XDG_RUNTIME_DIR=/run/user/$(id -u)

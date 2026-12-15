@@ -1,9 +1,9 @@
 ---
-title: "第 10 章 Docker Hub proxy 儲存庫（網頁操作，供 Harbor proxy cache 使用）"
+title: "第 10 章 建立 Docker Hub proxy 儲存庫"
 sidebar_position: 10
 ---
 
-# 第 10 章　Docker Hub proxy 儲存庫（網頁操作，供 Harbor proxy cache 使用）
+# 第 10 章　建立 Docker Hub proxy 儲存庫
 
 :::info 執行位置
 主機 `10.0.0.72`，身分 `nexus`。本章以網頁操作。編號步驟對應截圖上的紅框「步驟N」；截圖來自驗證時以無頭瀏覽器實際照本章步驟點選建立的錄影存證（`ui-shots/nexus-10-gui.js`），最後一步的指令與錄影執行的指令檔相同（`nexus/steps/10-docker-proxy.sh`）。

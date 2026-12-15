@@ -1,9 +1,9 @@
 ---
-title: "第 10 章 建立 client 拉取用的 robot 帳號，提供 Root CA 下載，並把帳號密碼交給 client"
+title: "第 10 章 建立 client 拉取用的帳號"
 sidebar_position: 10
 ---
 
-# 第 10 章　建立 client 拉取用的 robot 帳號，提供 Root CA 下載，並把帳號密碼交給 client
+# 第 10 章　建立 client 拉取用的帳號
 
 :::info 執行位置
 主機 `10.0.0.71`，身分 `root`。本頁指令與 Harbor 驗證時錄影執行的指令檔相同（`harbor/steps/10-client-robot.sh`）。

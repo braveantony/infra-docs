@@ -81,7 +81,7 @@ Root CA 檔案可從 Harbor 主機取得：/etc/pki/ca-trust/source/anchors/inte
                           弱點掃描 body 免填；SBOM body 為 {"scan_type":"sbom"}
 ```
 
-## 附錄 D  驗證腳本（harbor/verify/）
+## 附錄 D  驗證腳本
 
 ```text
   v00-browser-image.sh   在 client（.3）建立 headless Chromium 檢查映像檔
@@ -107,7 +107,7 @@ Root CA 檔案可從 Harbor 主機取得：/etc/pki/ca-trust/source/anchors/inte
                          保留政策試跑與 GC 都成功
 ```
 
-## 附錄 E  疑難排解（建置時實際遇到的問題）
+## 附錄 E  疑難排解
 
 ```text
   症狀  在乾淨的 client 照第 11 章第 2 步下載 Root CA，curl: (23) Failure writing output to destination

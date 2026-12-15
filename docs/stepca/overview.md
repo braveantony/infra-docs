@@ -21,9 +21,10 @@ Step CA 的架構、檔案位置與前置條件。後續各章依序執行即可
   Provisioner  admin（JWK，密碼與 CA 私鑰密碼不同）
 ```
 
-## 檔案與資料位置（stepca 帳號，家目錄 /var/lib/stepca）
+## 檔案與資料位置
 
 ```text
+  以下的 ~ 是 stepca 帳號的家目錄 /var/lib/stepca
   ~/.config/containers/systemd/stepca.yaml            Pod YAML（啟動參數只寫在這裡）
   ~/.config/containers/systemd/stepca-configmap.yaml  ConfigMap：ca.json、defaults.json
   ~/.config/containers/systemd/stepca.kube            Quadlet 單元（podlet 產生）

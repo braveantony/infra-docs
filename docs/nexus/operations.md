@@ -115,7 +115,7 @@ Nexus Repository 日常維運、驗證方式與常見問題。
   4. 檢查 podman logs nexus-nexus 與 https://nexus.example.internal/service/rest/v1/status。
 ```
 
-## 疑難排解（建置時實際遇到的問題）
+## 疑難排解
 
 ```text
   症狀  從 ops 執行 cat /var/lib/nexus/... 回報 Permission denied

@@ -44,9 +44,10 @@ Nexus Repository 的架構、檔案位置與前置條件。後續各章依序執
               dockerhub.nexus.example.internal 與 10.0.0.72）
 ```
 
-## 檔案與資料位置（nexus 帳號，家目錄 /var/lib/nexus）
+## 檔案與資料位置
 
 ```text
+  以下的 ~ 是 nexus 帳號的家目錄 /var/lib/nexus
   ~/.config/containers/systemd/nexus.yaml              Pod YAML（啟動參數只寫在這裡）
   ~/.config/containers/systemd/nexus-config.yaml       ConfigMap：nexus.properties、logback.xml（主設定檔）
   ~/.config/containers/systemd/nexus-nginx-main.yaml   ConfigMap：nginx.conf（主設定檔，變動少）
