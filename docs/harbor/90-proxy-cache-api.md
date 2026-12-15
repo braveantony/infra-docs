@@ -1,6 +1,6 @@
 ---
 title: "附錄 A 以 API 建立第 9 章的 Proxy Cache 設定（自動化重建用，結果與第 9 章網頁操作相同；執行後再跑第 9 章第 9 步驗證）"
-sidebar_position: 10
+sidebar_position: 12
 ---
 
 # 附錄 A　以 API 建立第 9 章的 Proxy Cache 設定（自動化重建用，結果與第 9 章網頁操作相同；執行後再跑第 9 章第 9 步驗證）

@@ -194,13 +194,13 @@ export XDG_RUNTIME_DIR=/run/user/$(id -u)
 U=https://nexus.example.internal
 A() { curl -s -K <(printf 'user = "admin:%s"\n' "$(podman secret inspect --showsecret --format '{{.SecretData}}' nexus-admin | sed -n 's/^  password: //p' | base64 -d)") --cacert ~/root_ca.crt "$@"; }
 J=$(A $U/service/rest/internal/cleanup-policies/docker-90d-unused | jq -c '{name, format, notes, criteriaLastDownloaded}'); echo "$J"
-jq -e '.format == "docker" and .criteriaLastDownloaded == 90' <<<"$J" >/dev/null && echo "PASS: cleanup policy docker-90d-unused (docker, 90 days unused)"
+jq -e '.format == "docker" and .criteriaLastDownloaded == 90' <<<"${J:-null}" >/dev/null && echo "PASS: cleanup policy docker-90d-unused (docker, 90 days unused)"
 J=$(A $U/service/rest/v1/repositories/docker/proxy/dockerhub-proxy | jq -c '{name, online, proxy: .proxy, auth: .httpClient.authentication | {type, username: (.username|length|tostring + " chars")}, autoBlock: .httpClient.autoBlock, docker, dockerProxy: .dockerProxy.indexType, storage, cleanup}'); echo "$J"
-jq -e '.online and .proxy.remoteUrl == "https://registry-1.docker.io" and .proxy.contentMaxAge == 1440 and .proxy.metadataMaxAge == 1440 and .auth.type == "username" and .autoBlock and .docker.httpPort == 8082 and .docker.forceBasicAuth and (.docker.v1Enabled | not) and .dockerProxy == "HUB" and .storage.blobStoreName == "default" and .cleanup.policyNames == ["docker-90d-unused"]' <<<"$J" >/dev/null && echo "PASS: dockerhub-proxy settings match chapter 10"
+jq -e '.online and .proxy.remoteUrl == "https://registry-1.docker.io" and .proxy.contentMaxAge == 1440 and .proxy.metadataMaxAge == 1440 and .auth.type == "username" and .autoBlock and .docker.httpPort == 8082 and .docker.forceBasicAuth and (.docker.v1Enabled | not) and .dockerProxy == "HUB" and .storage.blobStoreName == "default" and .cleanup.policyNames == ["docker-90d-unused"]' <<<"${J:-null}" >/dev/null && echo "PASS: dockerhub-proxy settings match chapter 10"
 J=$(A $U/service/rest/v1/security/roles/harbor-pull-role | jq -c '{id, description, privileges: (.privileges | sort), roles}'); echo "$J"
-jq -e '.privileges == ["nx-repository-view-docker-dockerhub-proxy-browse", "nx-repository-view-docker-dockerhub-proxy-read"] and .roles == []' <<<"$J" >/dev/null && echo "PASS: harbor-pull-role grants only read and browse on dockerhub-proxy"
+jq -e '.privileges == ["nx-repository-view-docker-dockerhub-proxy-browse", "nx-repository-view-docker-dockerhub-proxy-read"] and .roles == []' <<<"${J:-null}" >/dev/null && echo "PASS: harbor-pull-role grants only read and browse on dockerhub-proxy"
 J=$(A "$U/service/rest/v1/security/users?userId=harbor-pull" | jq -c '.[] | select(.userId == "harbor-pull") | {userId, status, roles}'); echo "$J"
-jq -e '.status == "active" and .roles == ["harbor-pull-role"]' <<<"$J" >/dev/null && echo "PASS: user harbor-pull is active with harbor-pull-role only"
+jq -e '.status == "active" and .roles == ["harbor-pull-role"]' <<<"${J:-null}" >/dev/null && echo "PASS: user harbor-pull is active with harbor-pull-role only"
 podman secret inspect --showsecret --format '{{.SecretData}}' nexus-harbor-pull | awk '/^  password: /{print "nexus-harbor-pull password length (base64)=" length($2)}'
 podman exec nexus-nginx wget -q -S -O /dev/null http://127.0.0.1:8082/v2/ 2>&1 | sed -n 1p || true
 AN=$(curl -s --cacert ~/root_ca.crt -o /dev/null -w '%{http_code}' https://dockerhub.nexus.example.internal/v2/); echo "anonymous /v2/: HTTP $AN"
