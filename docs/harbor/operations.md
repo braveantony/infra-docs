@@ -71,7 +71,7 @@ Root CA 檔案可從 Harbor 主機取得：/etc/pki/ca-trust/source/anchors/inte
   升級 Harbor 時     trivy-adapter 內建的 Trivy 版本可能改變，準備端下載資料庫所用的
                      aquasec/trivy 版本要跟著改（docker exec trivy-adapter trivy --version）
   Root CA 下載       Harbor API getcert 提供的是 /var/lib/harbor/ca_download/ca.crt 這份複本；
-                     Root CA 換發後重做第 10 章第 4 步，並把新指紋交給 client
+                     Root CA 換發後重做第 10 章第 5 步，並把新指紋交給 client
   client robot 帳號  robot$dockerhub+client-pull 只能從 dockerhub 專案拉取，365 天後到期；
                      到期前重跑第 10 章（刪除舊帳號、建立新帳號並把新密碼交給 client），
                      再於 client 重做第 11 章第 3 步登入。密碼疑似外洩時也照這樣換發。
