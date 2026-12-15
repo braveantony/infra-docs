@@ -28,43 +28,89 @@ sidebar_position: 2
 
 ## 元件與連線
 
-三台主機之間有兩條獨立的連線：憑證續簽，以及經由 Nexus 上網。下面分成兩張圖說明。點一下圖可以全螢幕放大，再點一下或按 Esc 關閉。
+三台主機之間有三條各自獨立的連線：憑證自動續簽、經 Nexus 拉取 Docker Hub 映像檔、Trivy 漏洞資料庫更新。下面每條一張圖，圖下方說明流程與名詞。點一下圖可以全螢幕放大，再點一下或按 Esc 關閉。
 
 ### 憑證自動續簽
 
 ```mermaid
 flowchart TB
-  stepca["Step CA :9000<br/>10.0.0.3"]
-  subgraph H["Harbor 主機 10.0.0.71"]
-    direction TB
-    timer["systemd timer<br/>每 5 分鐘檢查"] --> renew1["step ca renew"]
-    renew1 --> hook["hook：複製憑證"]
-    hook --> hnginx["nginx -s reload"]
+  subgraph H["Harbor 主機"]
+    timer["systemd timer"] --> renew1["step ca renew"]
+    renew1 --> reload1["nginx reload"]
   end
-  subgraph N["Nexus Pod 10.0.0.72"]
-    direction TB
-    sidecar["step sidecar<br/>renew --daemon"] --> nnginx["nginx<br/>收到 SIGHUP 重新載入"]
+  subgraph N["Nexus 主機"]
+    sidecar["step sidecar"] --> reload2["nginx reload"]
   end
-  renew1 -- "mTLS 續簽" --> stepca
-  sidecar -- "mTLS 續簽" --> stepca
+  renew1 -- "mTLS" --> ca["Step CA"]
+  sidecar -- "mTLS" --> ca
 ```
 
-### 透過 Nexus 上網
+**名詞**
+
+- **Step CA**：內部的憑證中心，負責簽發 HTTPS 憑證。
+- **mTLS**：雙方都出示憑證的加密連線。續簽時用舊憑證證明身分，不需要密碼。
+- **systemd timer**：Linux 內建的排程器，類似定時鬧鐘。
+- **sidecar**：和主程式放在同一個 Pod、負責輔助工作的容器。
+- **nginx reload**：讓 nginx 載入新憑證，連線不中斷。
+
+**流程**
+
+1. Harbor 主機的 systemd timer 每 5 分鐘檢查一次憑證；效期剩不到 1/3 時，執行 `step ca renew` 向 Step CA 換新憑證。
+2. 換證後把新憑證交給 Harbor 的 nginx，再執行 nginx reload。
+3. Nexus 主機改用 step sidecar：它一直在背景執行，時間到就向 Step CA 換證，再通知 nginx reload。
+
+### Harbor 的對外連線限制
+
+Harbor 所在的容器網路被防火牆限制：只能連到 Nexus 的 443 埠，其他對外連線一律擋掉。下面兩條連線都經過這個例外。
+
+### 經 Nexus 拉取 Docker Hub 映像檔
 
 ```mermaid
-flowchart TB
-  client["用戶端"] --> harbor["Harbor（10.0.0.71）<br/>dockerhub 專案"]
-  harbor -- "只放行到 Nexus 443<br/>映像檔與 Trivy 資料庫" --> nexus["Nexus（10.0.0.72）<br/>dockerhub-proxy"]
-  harbor -. "其他對外連線一律丟棄" .-x internet(("網際網路"))
-  nexus -- "Docker Hub 帳號與 token" --> hub[("Docker Hub")]
-  nexus -- "公開資料" --> ghcr[("ghcr.io")]
+flowchart LR
+  client["Client"] -- "pull" --> harbor["Harbor<br/>Proxy Cache"]
+  harbor -- "pull" --> nexus["Nexus<br/>Proxy Repository"]
+  nexus -- "pull" --> hub[("Docker Hub")]
 ```
+
+**名詞**
+
+- **Proxy Cache**：Harbor 官方功能。這種專案不放自己上傳的映像檔，而是代替使用者去外部 registry 拉取，並留一份副本。
+- **Proxy Repository**：Nexus 官方功能，作用相同：代替別人去外部下載，並留一份副本。
+- **registry**：存放容器映像檔的伺服器，例如 Docker Hub。
+
+**流程**
+
+1. Client 向 Harbor 拉取映像檔，例如 `harbor.example.internal/dockerhub/library/alpine:3.21`。
+2. Harbor 有副本就直接回傳；沒有就向 Nexus 要。
+3. Nexus 有副本就直接回傳；沒有就用 Docker Hub 帳號向 Docker Hub 下載。
+4. 映像檔原路回傳。Nexus 與 Harbor 各留一份副本，下次不必再向外下載。
+
+### Trivy 漏洞資料庫更新
+
+```mermaid
+flowchart LR
+  trivy["Harbor<br/>Trivy"] -- "下載漏洞資料庫" --> nexus["Nexus<br/>Proxy Repository"]
+  nexus -- "下載" --> ghcr[("GitHub Container Registry")]
+```
+
+**名詞**
+
+- **Trivy**：Harbor 內建的弱點掃描工具，掃描時要對照漏洞資料庫。
+- **漏洞資料庫**：已知漏洞的清單，Trivy 官方每天更新，放在 GitHub Container Registry。
+
+**流程**
+
+1. Harbor 每次掃描前，Trivy 先檢查漏洞資料庫是否過期；沒過期就直接掃描。
+2. 過期時，向 Nexus 下載新版。這個 Proxy Repository 開放不用帳號即可讀取，只能讀它，不能讀 Nexus 的其他內容。
+3. Nexus 沒有新版時，向 GitHub Container Registry 下載並留一份副本。
+
+### 各主機的對外開放與連出
 
 | 主機 | 對外開放 | 可以主動連線到 |
 |---|---|---|
 | Step CA | 9000 | 無 |
 | Harbor 主機 | 443；9090（metrics，只限內網） | Harbor 容器網路：只能連 Nexus 的 443。主機本身：Step CA（續簽憑證） |
-| Nexus | 443（兩個站台：`nexus.` 與 `dockerhub.nexus.`） | Docker Hub、ghcr.io、Step CA |
+| Nexus | 443（兩個站台：`nexus.` 與 `dockerhub.nexus.`） | Docker Hub、GitHub Container Registry、Step CA |
 
 ## 信任鏈與憑證
 
@@ -97,25 +143,33 @@ Example Internal CA Root CA（10 年，私鑰只在 CA 主機）
 
 ```mermaid
 sequenceDiagram
-  participant C as 用戶端
-  participant H as Harbor（dockerhub 專案）
-  participant N as Nexus（dockerhub-proxy）
+  participant C as Client
+  participant H as Harbor（Proxy Cache）
+  participant N as Nexus（Proxy Repository）
   participant D as Docker Hub
-  C->>H: pull harbor.example.internal/dockerhub/library/alpine:3.21
-  alt Harbor 已快取
-    H-->>C: 直接回傳
-  else 尚未快取
-    H->>N: 以唯讀帳號 harbor-pull 取得
-    alt Nexus 已快取
+  C->>H: pull 映像檔
+  alt Harbor 有副本
+    H-->>C: 回傳
+  else Harbor 沒有副本
+    H->>N: pull
+    alt Nexus 有副本
       N-->>H: 回傳
-    else
-      N->>D: 以 Docker Hub 帳號與 token 取得
-      D-->>N: 回傳並快取（90 天未使用才清除）
+    else Nexus 沒有副本
+      N->>D: pull
+      D-->>N: 回傳，Nexus 留副本
       N-->>H: 回傳
     end
-    H-->>C: 回傳並快取（14 天未拉取才清除），自動以 Trivy 掃描
+    H-->>C: 回傳，Harbor 留副本並掃描弱點
   end
 ```
+
+**流程**
+
+1. Client 向 Harbor 拉取映像檔。
+2. Harbor 有副本就直接回傳。
+3. 沒有時，Harbor 向 Nexus 要；Nexus 也沒有時，Nexus 向 Docker Hub 下載。
+4. 映像檔原路回傳，Nexus 與 Harbor 各留一份副本。Harbor 同時用 Trivy 掃描弱點。
+5. 副本不會無限增加：Nexus 刪除 90 天沒人下載的，Harbor 刪除 14 天沒人拉取的。
 
 **兩層快取的好處**：
 
