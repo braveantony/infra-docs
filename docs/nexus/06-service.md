@@ -135,6 +135,7 @@ YAML
 cd ~/.config/containers/systemd
 podlet --unit-directory --name nexus --install --skip-services-check --overwrite podman kube play \
   --configmap nexus-config.yaml,nexus-nginx-main.yaml,nexus-nginx-site.yaml nexus.yaml
+printf '\n[Service]\nRestart=always\n' >> nexus.kube
 cat nexus.kube
 ```
 
@@ -144,6 +145,8 @@ cat nexus.kube
 - `--skip-services-check`：略過同名 service 已存在的檢查，重跑時才不會失敗
 - `--overwrite`：覆寫既有單元
 - `podman kube play --configmap nexus-config.yaml,nexus-nginx-main.yaml,nexus-nginx-site.yaml nexus.yaml`：要轉換的指令，Pod YAML 加上三個 ConfigMap
+- `[Service] Restart=always`：Pod 異常結束時，systemd 自動重新啟動 nexus.service；手動 `systemctl --user stop` 不受影響
+- Pod YAML 的 `restartPolicy: Always` 只會重啟單一容器，整個 Pod 結束時要靠這一行
 
 ## 4. 先建立一次 Pod 但不啟動，讓 podman 產生 secret 與 ConfigMap 的 volume
 

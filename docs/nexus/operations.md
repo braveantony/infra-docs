@@ -1,6 +1,6 @@
 ---
 title: "Nexus Repository 維運與疑難排解"
-source_sha256: fff95282df55
+source_sha256: 02af8d1c2944
 sidebar_position: 99
 ---
 
@@ -27,11 +27,14 @@ sudo -iu nexus
 | 要做什麼 | 指令 |
 |---|---|
 | 服務狀態 | `systemctl --user status nexus.service` |
+| 自動重啟次數 | `systemctl --user show nexus.service -p NRestarts` |
 | 容器狀態 | `podman ps --format '{{.Names}} {{.Status}}'` |
 | Nexus log | `podman logs -f nexus-nexus` |
 | 存取與 reload 紀錄 | `podman logs -f nexus-nginx` |
 | 續簽紀錄 | `podman logs -f nexus-step`，最後一行是下次續簽時間 |
 | Nexus 自身 log 檔 | `podman exec nexus-nexus ls /nexus-data/log` |
+
+Pod 異常結束時，systemd 會依 `Restart=always` 自動重啟服務，見第 6 章第 3 步。
 
 查目前的伺服器憑證：
 

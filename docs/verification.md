@@ -11,6 +11,7 @@ sidebar_position: 40
 |---|---|---|---|---|
 | Step CA | v01-reboot.sh | 驗證：CA 主機重開機後 Step CA 自動恢復，且能正常續簽 | local | ops |
 | Step CA | v02-login-env.sh | 驗證：sudo su - stepca 切換後不需 export，直接可用 systemctl --user 與 podman | 10.0.0.3 | root |
+| Step CA | v03-pod-restart.sh | 驗證：Pod 異常結束後服務自動重啟 | 10.0.0.3 | stepca |
 | Harbor | v00-browser-image.sh | 驗證工具：在 client（.3）建立 headless Chromium 映像檔 | 10.0.0.3 | ops |
 | Harbor | v01-ports-firewall.sh | 驗證：對外埠與 metrics 來源限制（含故意失敗的對照組） | local | ops |
 | Harbor | v02-clients.sh | 驗證：client 端 podman / docker / 瀏覽器存取 Harbor | local | ops |
@@ -49,3 +50,4 @@ sidebar_position: 40
 | Nexus Repository | v09-login-env.sh | 驗證：sudo su - nexus 切換後不需 export，直接可用 systemctl --user 與 podman | 10.0.0.72 | root |
 | Nexus Repository | v10-move-dockerhub-secret.sh | 修正：把操作者誤建在 ops 的 Docker Hub token secret 搬到 nexus 帳號（內容經管線傳遞、不顯示），並刪除 ops 的副本 | 10.0.0.72 | ops |
 | Nexus Repository | v11-remove-docker-proxy.sh | 刪除第 10 章建立的 Docker Hub proxy 設定（儲存庫、harbor-pull 帳號與角色、清除政策、nexus-harbor-pull secret），以便照網頁步驟從頭重建驗證 | 10.0.0.72 | nexus |
+| Nexus Repository | v12-pod-restart.sh | 驗證：Pod 異常結束後服務自動重啟 | 10.0.0.72 | nexus |
