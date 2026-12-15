@@ -13,6 +13,7 @@ Harbor 日常維運、驗證方式與常見問題。
 Root CA 只要信任一次，之後 Harbor 憑證怎麼續簽都不需要再改 client。
 第 11 章第 2 步以 rootless podman 為例；其他工具與作業系統的做法如下。
 Root CA 檔案可從 Harbor 主機取得：/etc/pki/ca-trust/source/anchors/internal-root-ca.crt
+也可從 Harbor API 下載（第 11 章第 2 步）：https://harbor.example.internal/api/v2.0/systeminfo/getcert，下載後一定要核對指紋
 也可從 CA 下載後核對指紋（指紋以 CA 主機上顯示的為準）：
   curl -sk https://ca.example.internal:9000/roots.pem -o internal-root-ca.crt
   openssl x509 -in internal-root-ca.crt -noout -fingerprint -sha256
@@ -69,6 +70,8 @@ Root CA 檔案可從 Harbor 主機取得：/etc/pki/ca-trust/source/anchors/inte
                      以 metadata.json 的 UpdatedAt 確認資料庫日期
   升級 Harbor 時     trivy-adapter 內建的 Trivy 版本可能改變，準備端下載資料庫所用的
                      aquasec/trivy 版本要跟著改（docker exec trivy-adapter trivy --version）
+  Root CA 下載       Harbor API getcert 提供的是 /var/lib/harbor/ca_download/ca.crt 這份複本；
+                     Root CA 換發後重做第 10 章第 4 步，並把新指紋交給 client
   client robot 帳號  robot$dockerhub+client-pull 只能從 dockerhub 專案拉取，365 天後到期；
                      到期前重跑第 10 章（刪除舊帳號、建立新帳號並把新密碼交給 client），
                      再於 client 重做第 11 章第 3 步登入。密碼疑似外洩時也照這樣換發。

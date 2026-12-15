@@ -17,17 +17,30 @@ export XDG_RUNTIME_DIR=/run/user/$(id -u)
 
 - `XDG_RUNTIME_DIR`：podman 把登入資訊存在 `$XDG_RUNTIME_DIR/containers/auth.json`；以 `sudo -iu` 切換帳號時不會自動設定
 
-## 2. 信任簽發 Harbor 憑證的內部 Root CA
+## 2. 從 Harbor 下載內部 Root CA，核對指紋後設為信任
+
+
+這時 client 還不信任 Root CA，只能不驗證憑證下載；指紋相同才能證明下載到的是真的 Root CA，不同就刪除並中止
+
 
 ```bash
+FP=83:55:0A:D9:82:32:21:5A:7E:60:21:29:3B:6B:C2:C8:EF:5C:38:C5:C7:AC:39:27:B1:ED:2C:BF:71:DC:FE:B0
+curl -sSk https://harbor.example.internal/api/v2.0/systeminfo/getcert -o ~/harbor-client/root_ca.crt
+GOT=$(openssl x509 -in ~/harbor-client/root_ca.crt -noout -fingerprint -sha256 | cut -d= -f2); echo "downloaded fingerprint=$GOT"
+[ "$GOT" = "$FP" ] || { echo "FAIL: fingerprint mismatch, not trusting this certificate"; rm -f ~/harbor-client/root_ca.crt; exit 1; }
 mkdir -p ~/.config/containers/certs.d/harbor.example.internal
 install -m 0644 ~/harbor-client/root_ca.crt ~/.config/containers/certs.d/harbor.example.internal/ca.crt
-openssl x509 -in ~/.config/containers/certs.d/harbor.example.internal/ca.crt -noout -subject -fingerprint -sha256
+curl -sS -o /dev/null -w 'verify Harbor TLS with the downloaded Root CA: HTTP %{http_code}\n' --cacert ~/.config/containers/certs.d/harbor.example.internal/ca.crt https://harbor.example.internal/api/v2.0/ping && echo "PASS: Root CA from Harbor API matches the expected fingerprint and verifies Harbor"
 ```
 
+- `FP`：管理員提供的 Root CA 指紋（第 10 章第 4 步輸出）；要從可信的管道取得，不能用同一條下載連線取得
+- `/api/v2.0/systeminfo/getcert`：Harbor 提供 Root CA 下載的 API，不需登入（第 10 章第 4 步設定）
+- `curl -k`：只在這一步不驗證伺服器憑證，安全性由指紋比對保證
+- `cut -d= -f2`：從 `sha256 Fingerprint=...` 取出指紋本身
+- `[ "$GOT" = "$FP" ] || { ...; exit 1; }`：指紋不同就刪除檔案並中止，不會設為信任
 - `~/.config/containers/certs.d/<主機名稱>/ca.crt`：rootless podman 連這台 registry 時額外信任的 CA，只影響這個帳號、這個主機名稱
-- root 執行的 podman 用 `/etc/containers/certs.d/<主機名稱>/ca.crt`；docker 用 `/etc/docker/certs.d/<主機名稱>/ca.crt`
-- `openssl x509 ... -fingerprint -sha256`：顯示 Root CA 指紋，可與 Step CA 第 2 章的 Root CA 指紋比對
+- root 執行的 podman 用 `/etc/containers/certs.d/<主機名稱>/ca.crt`；docker 用 `/etc/docker/certs.d/<主機名稱>/ca.crt`；其他工具見附錄 B
+- `--cacert ... /api/v2.0/ping`：不加 `-k`、改用剛下載的 Root CA 連 Harbor，HTTP 200 表示憑證驗證成功
 
 ## 3. 以 robot 帳號登入 Harbor
 
