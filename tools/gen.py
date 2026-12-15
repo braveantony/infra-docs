@@ -179,6 +179,33 @@ def text_page(text, title, pos, intro=""):
             out.append(f"## {md_escape(name)}\n\n```text\n{b}\n```\n")
     return clean("\n".join(out))
 
+
+def fill_sop_chapters(docs):
+    """把 sop.md 內 <!-- chapters:<元件>:<起>-<迄> --> 與 <!-- end chapters --> 之間換成章節清單；appendix 代表附錄與維運頁"""
+    sop = docs / "sop.md"
+    s = sop.read_text(encoding="utf-8")
+    def title(f):
+        m = re.search(r'^title: "?(.*?)"?$', f.read_text(encoding="utf-8"), re.M)
+        return m.group(1)
+    def block(m):
+        comp, rng = m.group(1), m.group(2)
+        d = docs / comp
+        label = json.loads((d / "_category_.json").read_text(encoding="utf-8"))["label"]
+        if rng == "appendix":
+            files = sorted(f for f in d.glob("*.md") if re.match(r"9\d-", f.name)) + [d / "operations.md"]
+        else:
+            lo, hi = map(int, rng.split("-"))
+            files = sorted(f for f in d.glob("[0-8]*.md") if lo <= int(f.name[:2]) <= hi)
+        if not files:
+            sys.exit(f"sop.md: {comp} {rng} 找不到章節")
+        ind = "  " if rng == "appendix" else ""
+        lines = [f"{ind}- [{title(f)}]({comp}/{f.name})" for f in files]
+        head = f"- **{label}**：\n" if rng == "appendix" else ""
+        return f"{m.group(0).split(chr(10))[0]}\n\n{head}" + "\n".join(lines) + "\n\n<!-- end chapters -->"
+    s2 = re.sub(r"<!-- chapters:(\w+):([\w-]+) -->\n.*?<!-- end chapters -->", block, s, flags=re.S)
+    sop.write_text(s2, encoding="utf-8")
+
+
 def main():
     verify_rows = []
     for comp, comp_title, cpos in COMPONENTS:
@@ -213,6 +240,7 @@ def main():
     bad = [str(p) for p in OUT.rglob("*.md*") if LEAK.search(p.read_text(encoding="utf-8"))]
     if bad:
         sys.exit("LEAK: internal identifiers remain in " + ", ".join(bad))
+    fill_sop_chapters(OUT)
     print(f"generated {sum(1 for _ in OUT.rglob('*.md'))} pages and {sum(1 for _ in OUT.rglob('img/*.png'))} screenshots, no internal identifiers")
 
 if __name__ == "__main__":

@@ -47,19 +47,19 @@ sidebar_position: 3
 
 ```mermaid
 flowchart TD
-  dns[DNS 記錄：ca / harbor / nexus / dockerhub.nexus] --> ca[Step CA 第 1–3 章]
-  ca --> harbor[Harbor 第 1–8 章：安裝、離線、Trivy、自動續簽]
-  ca --> nexus[Nexus 第 1–9 章：Pod、自動續簽、管理設定、raw 倉庫]
-  token[操作者建立 Docker Hub token secret] --> nproxy
-  nexus --> nproxy[Nexus 第 10 章：Docker Hub proxy、harbor-pull 帳號]
-  harbor --> hproxy[Harbor 第 9 章：proxy cache 專案]
+  dns[步驟 1 DNS 記錄] --> ca[步驟 2 Step CA 第 1–3 章]
+  ca --> harbor[步驟 3 Harbor 第 1–8 章]
+  ca --> nexus[步驟 4 Nexus 第 1–9 章]
+  nexus --> nproxy[步驟 5 Nexus 第 10 章]
+  harbor --> hproxy[步驟 6 Harbor 第 9 章]
   nproxy --> hproxy
-  hproxy --> robot[Harbor 第 10 章：client 用的唯讀 robot 帳號]
-  robot --> client[Harbor 第 11 章：client 拉取 Docker Hub 映像檔]
-  client --> verify[執行驗證腳本、對照檢查清單]
+  hproxy --> client[步驟 7 Harbor 第 10–11 章]
+  client --> verify[步驟 8 驗證]
 ```
 
 ## 詳細步驟
+
+每個步驟列出要做的章節，名稱與左側目錄相同，依序點進去照做即可。
 
 ### 步驟 1：建立 DNS 記錄
 
@@ -74,57 +74,143 @@ flowchart TD
 ### 步驟 2：建置 Step CA
 
 - **誰**：平台管理員
-- **怎麼做**：依 [Step CA 第 1–3 章](stepca/overview.md)執行。
-- **產出**：
-  - Root CA 指紋，後續每台主機都要用到；
-  - `admin` provisioner 的密碼，以 podman secret 保存在 CA 主機。
+- **目錄**：Step CA
+
+<!-- chapters:stepca:1-3 -->
+
+- [第 1 章 建立 Step CA 專用執行帳號](stepca/01-account.md)
+- [第 2 章 初始化 CA](stepca/02-init-ca.md)
+- [第 3 章 啟動 Step CA 服務](stepca/03-service.md)
+
+<!-- end chapters -->
+
+- **產出**：Root CA 指紋（後續每台主機都要用到）；`admin` provisioner 的密碼以 podman secret 保存在 CA 主機。
 
 ### 步驟 3：建置 Harbor
 
 - **誰**：平台管理員
 - **前提**：步驟 2 完成；執行者可以用 SSH 金鑰登入 CA 主機，而且 sudo 不需要密碼。
-- **怎麼做**：依 [Harbor 第 1–8 章](harbor/overview.md)執行。第 5 章會在安裝**前**先設好離線防火牆規則。
-- **產出**：
-  - Harbor 只開放 443；
-  - Harbor 容器無法連外網；
-  - Trivy 能用離線資料庫掃描；
-  - 憑證會自動續簽。
+- **目錄**：Harbor
+
+<!-- chapters:harbor:1-8 -->
+
+- [第 1 章 完全移除 Podman](harbor/01-remove-podman.md)
+- [第 2 章 安裝 Docker CE](harbor/02-docker.md)
+- [第 3 章 設定 step 用戶端並信任 Root CA](harbor/03-step-client.md)
+- [第 4 章 向 Step CA 申請 Harbor 伺服器憑證](harbor/04-first-cert.md)
+- [第 5 章 安裝 Harbor](harbor/05-install-harbor.md)
+- [第 6 章 載入 Trivy 漏洞資料庫](harbor/06-trivy-db.md)
+- [第 7 章 開機自動啟動](harbor/07-service.md)
+- [第 8 章 憑證自動續簽](harbor/08-auto-renew.md)
+
+<!-- end chapters -->
+
+- **產出**：Harbor 只開放 443、容器無法連外網、Trivy 能用離線資料庫掃描、憑證會自動續簽。
 
 ### 步驟 4：建置 Nexus
 
 - **誰**：平台管理員
-- **怎麼做**：依 [Nexus 第 1–9 章](nexus/overview.md)執行。
-- **產出**：
-  - Nexus 以 Pod 形式運作；
-  - admin 密碼與 secret 加密金鑰存成 podman secret；
-  - 匿名存取已關閉；
-  - 已建立 `raw-hosted` 倉庫，並設好清理排程。
+- **目錄**：Nexus Repository
 
-### 步驟 5：建立 Docker Hub token
+<!-- chapters:nexus:1-9 -->
 
-- **誰**：Docker Hub 帳號持有人
-- **怎麼做**：
-  1. 在 Docker Hub 建立權限為 *Public Repo Read-only* 的 Personal Access Token。
-  2. 以 **nexus 帳號**登入 Nexus 主機，用 [Nexus 第 10 章](nexus/10-docker-proxy.md)第 1 步的 `read -rsp` 指令存成 podman secret。輸入時畫面不顯示，token 不會留在指令歷史。
-- **產出**：nexus 帳號擁有 podman secret `nexus-dockerhub`。
+- [第 1 章 建立 Nexus 專用執行帳號](nexus/01-account.md)
+- [第 2 章 主機前置準備](nexus/02-host-prep.md)
+- [第 3 章 從 Step CA 取得 Root CA 指紋與一次性 token](nexus/03-ca-token.md)
+- [第 4 章 信任 Root CA 並向 Step CA 申請 Nexus 伺服器憑證](nexus/04-pki.md)
+- [第 5 章 準備資料 volume 與設定檔](nexus/05-config.md)
+- [第 6 章 啟動 Nexus 服務](nexus/06-service.md)
+- [第 7 章 完成 Nexus 初始管理設定](nexus/07-admin.md)
+- [第 8 章 設定保留政策](nexus/08-retention.md)
+- [第 9 章 建立 raw 儲存庫](nexus/09-repo.md)
 
-### 步驟 6：設定 proxy cache
+<!-- end chapters -->
+
+- **產出**：Nexus 以 Pod 形式運作、匿名存取已關閉、已建立 `raw-hosted` 倉庫並設好清理排程。
+
+### 步驟 5：設定 Nexus 的 Docker Hub proxy
+
+- **誰**：Docker Hub 帳號持有人建立 token，平台管理員設定 Nexus
+- **目錄**：Nexus Repository
+
+<!-- chapters:nexus:10-10 -->
+
+- [第 10 章 建立 Docker Hub proxy 儲存庫](nexus/10-docker-proxy.md)
+
+<!-- end chapters -->
+
+- **怎麼做**：先在 Docker Hub 建立權限為 *Public Repo Read-only* 的 Personal Access Token，再照上面這一章做；token 在第 1 步以 `read -rsp` 存成 podman secret，畫面不顯示。
+- **產出**：Nexus 的 Docker Hub proxy 儲存庫，與給 Harbor 使用的唯讀帳號 `harbor-pull`。
+
+### 步驟 6：設定 Harbor 的 proxy cache
 
 - **誰**：平台管理員
-- **怎麼做**：
-  1. 執行 Nexus 第 10 章。
-  2. 再執行 [Harbor 第 9 章](harbor/09-proxy-cache.md)。
-  3. 執行 [Harbor 第 10 章](harbor/10-client-robot.md)，建立只能拉取 dockerhub 專案的 robot 帳號，並把 Root CA 與帳號密碼交給 client。
-  4. 在 client 執行 [Harbor 第 11 章](harbor/11-client-pull.md)：信任 Root CA、以 robot 帳號登入、拉取映像檔。
-- **產出**：用戶端以 robot 帳號拉取 `harbor.example.internal/dockerhub/<映像檔>`，例如 `docker.io/library/alpine:3.21` 寫成 `harbor.example.internal/dockerhub/library/alpine:3.21`。
+- **前提**：步驟 3、步驟 5 完成。
+- **目錄**：Harbor
 
-### 步驟 7：驗證
+<!-- chapters:harbor:9-9 -->
+
+- [第 9 章 Harbor 經由 Nexus 拉取 Docker Hub 映像檔](harbor/09-proxy-cache.md)
+
+<!-- end chapters -->
+
+- **產出**：Harbor 的 `dockerhub` 專案經由 Nexus 拉取 Docker Hub 映像檔。
+
+### 步驟 7：讓 client 拉取映像檔
+
+- **誰**：平台管理員建立帳號，client 使用者在自己的主機照做
+- **目錄**：Harbor
+
+<!-- chapters:harbor:10-11 -->
+
+- [第 10 章 建立 client 拉取用的帳號](harbor/10-client-robot.md)
+- [第 11 章 Client 拉取 Docker Hub 映像檔](harbor/11-client-pull.md)
+
+<!-- end chapters -->
+
+- **產出**：client 以唯讀 robot 帳號拉取 `harbor.example.internal/dockerhub/<映像檔>`，例如 `docker.io/library/alpine:3.21` 寫成 `harbor.example.internal/dockerhub/library/alpine:3.21`。
+
+### 步驟 8：驗證
 
 - **誰**：平台管理員
 - **怎麼做**：
   1. 執行各元件 `verify/` 目錄下的腳本（見[驗證項目一覽](verification.md)）。
   2. 對照[檢查清單](checklists.md)逐項確認。
 - **產出**：每個驗證腳本都以 `PASS` 結束。
+
+## 建置完成之後
+
+日常維運、修改設定、備份還原都在各元件目錄的「附錄」與「維運與疑難排解」：
+
+<!-- chapters:stepca:appendix -->
+
+- **Step CA**：
+  - [附錄 A 修改 ca.json 並重啟](stepca/90-config-change-restart.md)
+  - [附錄 B 修改 ca.json 不重啟](stepca/91-config-change-sighup.md)
+  - [附錄 C 備份](stepca/92-backup.md)
+  - [Step CA 維運與疑難排解](stepca/operations.md)
+
+<!-- end chapters -->
+
+<!-- chapters:harbor:appendix -->
+
+- **Harbor**：
+  - [附錄 A 以 API 建立 Proxy Cache 設定](harbor/90-proxy-cache-api.md)
+  - [Harbor 維運與疑難排解](harbor/operations.md)
+
+<!-- end chapters -->
+
+<!-- chapters:nexus:appendix -->
+
+- **Nexus Repository**：
+  - [附錄 A 修改 nginx 站台設定](nexus/90-config-change-nginx.md)
+  - [附錄 B 修改 Nexus 主設定](nexus/91-config-change-restart.md)
+  - [附錄 C 備份](nexus/92-backup.md)
+  - [附錄 D 從備份還原](nexus/93-restore.md)
+  - [附錄 E 以 API 建立 Docker Hub proxy 設定](nexus/94-docker-proxy-api.md)
+  - [Nexus Repository 維運與疑難排解](nexus/operations.md)
+
+<!-- end chapters -->
 
 ## 例外與邊界情況
 
