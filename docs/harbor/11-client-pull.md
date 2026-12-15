@@ -27,12 +27,14 @@ IMG=$R/dockerhub/library/alpine:3.21
 
 ```bash
 FP=83:55:0A:D9:82:32:21:5A:7E:60:21:29:3B:6B:C2:C8:EF:5C:38:C5:C7:AC:39:27:B1:ED:2C:BF:71:DC:FE:B0
+mkdir -p -m 700 ~/harbor-client
 curl -sSk https://$R/api/v2.0/systeminfo/getcert -o ~/harbor-client/root_ca.crt
 openssl x509 -in ~/harbor-client/root_ca.crt -noout -fingerprint -sha256 \
   | grep "=$FP$" || { echo "指紋不符，不信任"; exit 1; }
 install -D -m 0644 ~/harbor-client/root_ca.crt ~/.config/containers/certs.d/$R/ca.crt
 ```
 
+- `mkdir -p -m 700 ~/harbor-client`：存放 Root CA 與 robot 密碼的目錄，只有自己可讀；乾淨的主機上還沒有這個目錄
 - `FP`：管理員提供的 Root CA 指紋（第 10 章第 5 步輸出），要從可信的管道取得
 - `curl -k`：這時還不信任 Root CA，只能不驗證憑證下載，所以要核對指紋
 - `grep "=$FP$" || { ...; exit 1; }`：指紋不同就中止，不設為信任
@@ -41,12 +43,18 @@ install -D -m 0644 ~/harbor-client/root_ca.crt ~/.config/containers/certs.d/$R/c
 
 ## 3. 以唯讀的 robot 帳號登入 Harbor
 
+
+robot 密碼由管理員以第 10 章第 6 步交付到這台主機的 ~/harbor-client/robot-client-pull
+
+
 ```bash
+[ -s ~/harbor-client/robot-client-pull ] || { echo "沒有 robot 密碼檔，請管理員先做第 10 章第 6 步"; exit 1; }
 podman login --password-stdin -u 'robot$dockerhub+client-pull' $R \
   < ~/harbor-client/robot-client-pull
 podman login --get-login $R
 ```
 
+- `[ -s ... ] || { ...; exit 1; }`：密碼檔不存在或是空的就中止，並說明要找誰
 - `-u 'robot$dockerhub+client-pull'`：第 10 章建立的 robot 帳號；名稱含 `$`，要用單引號
 - `--password-stdin <`：密碼從檔案讀入，不出現在指令列與畫面
 - 登入時 podman 以第 2 步的 Root CA 驗證 Harbor 憑證，驗證失敗就無法登入

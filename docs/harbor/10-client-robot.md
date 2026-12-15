@@ -95,14 +95,16 @@ openssl x509 -in /var/lib/harbor/ca_download/ca.crt -noout -enddate -fingerprint
 - `-fingerprint -sha256`：交給 client 核對的指紋（寫在第 11 章第 2 步）
 - `-enddate`：Root CA 到期日；Root CA 換發後要重做本步驟，並更新第 11 章的指紋
 
-## 6. 把 robot 密碼交給 client（.3 的 ops），存成只有 client 帳號可讀的檔案
+## 6. 把 robot 密碼交給 client，存成只有 client 帳號可讀的檔案
 
 ```bash
+CLIENT=10.0.0.3
 DEST='mkdir -p -m 700 ~/harbor-client && umask 077 && cat > ~/harbor-client/robot-client-pull'
-cat "$SECRET" | sudo -u ops ssh 10.0.0.3 "$DEST"
-sudo -u ops ssh -n 10.0.0.3 'ls -l ~/harbor-client/robot-client-pull'
+cat "$SECRET" | sudo -u ops ssh "$CLIENT" "$DEST"
+sudo -u ops ssh -n "$CLIENT" 'ls -l ~/harbor-client/robot-client-pull'
 ```
 
+- `CLIENT`：要使用 Harbor 的 client 主機，換成你的 client；有多台就每台各做一次
 - `cat ... | ssh ... "$DEST"`：密碼經 SSH 管線傳遞，不經過指令列、不留在其他主機
 - `sudo -u ops`：以有 client SSH 金鑰的管理帳號連線
 - `mkdir -m 700`、`umask 077`：目錄與密碼檔只有 client 帳號可讀
