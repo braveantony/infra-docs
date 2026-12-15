@@ -45,7 +45,12 @@ grep -c '<maxHistory>31</maxHistory>' nexus-config.yaml
 
 ```bash
 systemctl --user restart nexus.service
-for i in $(seq 1 60); do curl -sf --cacert ~/root_ca.crt -o /dev/null https://nexus.example.internal/service/rest/v1/status && break; sleep 5; done
+for i in $(seq 1 60); do
+  curl -sf --cacert ~/root_ca.crt \
+    -o /dev/null https://nexus.example.internal/service/rest/v1/status \
+    && break
+  sleep 5
+done
 systemctl --user is-active nexus.service
 ```
 
@@ -57,7 +62,13 @@ systemctl --user is-active nexus.service
 
 ```bash
 podman exec nexus-nexus grep -c '<maxHistory>31</maxHistory>' /nexus-data/etc/logback/logback.xml
-if podman exec nexus-nexus grep -q '<maxHistory>30</maxHistory>' /nexus-data/etc/logback/logback.xml; then echo "FAIL: old value still present"; exit 1; else echo "PASS: restart applied the new Nexus main config"; fi
+if podman exec nexus-nexus grep -q '<maxHistory>30</maxHistory>' \
+  /nexus-data/etc/logback/logback.xml; then
+  echo "FAIL: old value still present"
+  exit 1
+else
+  echo "PASS: restart applied the new Nexus main config"
+fi
 ```
 
 - `grep -c '<maxHistory>31</maxHistory>'`：容器內的 logback.xml 已是 31 天
@@ -68,7 +79,12 @@ if podman exec nexus-nexus grep -q '<maxHistory>30</maxHistory>' /nexus-data/etc
 ```bash
 sed -i 's#<maxHistory>31</maxHistory>#<maxHistory>30</maxHistory>#' nexus-config.yaml
 systemctl --user restart nexus.service
-for i in $(seq 1 60); do curl -sf --cacert ~/root_ca.crt -o /dev/null https://nexus.example.internal/service/rest/v1/status && break; sleep 5; done
+for i in $(seq 1 60); do
+  curl -sf --cacert ~/root_ca.crt \
+    -o /dev/null https://nexus.example.internal/service/rest/v1/status \
+    && break
+  sleep 5
+done
 podman exec nexus-nexus grep -c '<maxHistory>30</maxHistory>' /nexus-data/etc/logback/logback.xml
 ```
 

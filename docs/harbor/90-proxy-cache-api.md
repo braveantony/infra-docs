@@ -12,7 +12,8 @@ sidebar_position: 12
 ## 1. 設定防火牆，只放行 Harbor 網路連到 Nexus
 
 ```bash
-firewall-cmd --permanent --direct --add-rule ipv4 filter DOCKER-USER -1 -i harbor0 -d 10.0.0.72 -p tcp --dport 443 -j ACCEPT
+firewall-cmd --permanent --direct --add-rule ipv4 filter DOCKER-USER -1 -i harbor0 \
+  -d 10.0.0.72 -p tcp --dport 443 -j ACCEPT
 firewall-cmd --reload
 iptables -S DOCKER-USER
 ```
@@ -24,7 +25,9 @@ iptables -S DOCKER-USER
 ## 2. 確認 Harbor 能以 TLS 連上 Nexus 的 Docker 入口
 
 ```bash
-docker exec harbor-core curl -sS -o /dev/null -w 'harbor-core -> dockerhub.nexus.example.internal/v2/: HTTP %{http_code}\n' https://dockerhub.nexus.example.internal/v2/
+docker exec harbor-core curl -sS -o /dev/null -w \
+  'harbor-core -> dockerhub.nexus.example.internal/v2/: HTTP %{http_code}\n' \
+  https://dockerhub.nexus.example.internal/v2/
 ```
 
 - `docker exec harbor-core curl`：在 harbor-core 容器內連線，使用容器的信任清單（第 5 章 storage_service.ca_bundle 注入的內部 Root CA）
@@ -34,7 +37,11 @@ docker exec harbor-core curl -sS -o /dev/null -w 'harbor-core -> dockerhub.nexus
 ## 3. 定義 Harbor API 呼叫函式
 
 ```bash
-api() { curl -sS -K <(sed 's/^/user = "admin:/; s/$/"/' /etc/harbor/secrets/admin-password) --cacert /etc/pki/ca-trust/source/anchors/internal-root-ca.crt -H 'Content-Type: application/json' "$@"; }
+api() {
+  curl -sS -K <(sed 's/^/user = "admin:/; s/$/"/' /etc/harbor/secrets/admin-password) \
+    --cacert /etc/pki/ca-trust/source/anchors/internal-root-ca.crt \
+    -H 'Content-Type: application/json' "$@"
+}
 H=https://harbor.example.internal/api/v2.0
 ```
 
@@ -53,8 +60,22 @@ Nexus 端更換 harbor-pull 密碼後重跑本章即可同步。
 
 ```bash
 RID=$(api "$H/registries?q=name%3Dnexus-dockerhub" | jq '.[0].id // empty')
-[ -n "$RID" ] || sudo -u ops ssh -n 10.0.0.72 "sudo su - nexus -c 'podman secret inspect --showsecret --format \"{{.SecretData}}\" nexus-harbor-pull'" | sed -n 's/^  password: //p' | base64 -d | jq -R -s '{name:"nexus-dockerhub", type:"docker-registry", url:"https://dockerhub.nexus.example.internal", insecure:false, description:"Docker Hub via Nexus (10.0.0.72)", credential:{type:"basic", access_key:"harbor-pull", access_secret:.}}' | api -o /dev/null -X POST -d @- -w 'create registry: HTTP %{http_code}\n' $H/registries
-[ -z "$RID" ] || sudo -u ops ssh -n 10.0.0.72 "sudo su - nexus -c 'podman secret inspect --showsecret --format \"{{.SecretData}}\" nexus-harbor-pull'" | sed -n 's/^  password: //p' | base64 -d | jq -R -s '{credential_type:"basic", access_key:"harbor-pull", access_secret:.}' | api -o /dev/null -X PUT -d @- -w 'update registry credential: HTTP %{http_code}\n' $H/registries/$RID
+[ -n "$RID" ] \
+  || sudo -u ops ssh -n 10.0.0.72 \
+    "sudo su - nexus -c 'podman secret inspect --showsecret --format \"{{.SecretData}}\" nexus-harbor-pull'" \
+  | sed -n 's/^  password: //p' \
+  | base64 -d \
+  | jq -R -s \
+    '{name:"nexus-dockerhub", type:"docker-registry", url:"https://dockerhub.nexus.example.internal", insecure:false, description:"Docker Hub via Nexus (10.0.0.72)", credential:{type:"basic", access_key:"harbor-pull", access_secret:.}}' \
+  | api -o /dev/null -X POST -d @- -w 'create registry: HTTP %{http_code}\n' $H/registries
+[ -z "$RID" ] \
+  || sudo -u ops ssh -n 10.0.0.72 \
+    "sudo su - nexus -c 'podman secret inspect --showsecret --format \"{{.SecretData}}\" nexus-harbor-pull'" \
+  | sed -n 's/^  password: //p' \
+  | base64 -d \
+  | jq -R -s '{credential_type:"basic", access_key:"harbor-pull", access_secret:.}' \
+  | api -o /dev/null -X PUT -d @- -w 'update registry credential: HTTP %{http_code}\n' \
+    $H/registries/$RID
 RID=$(api "$H/registries?q=name%3Dnexus-dockerhub" | jq '.[0].id'); echo "registry id=$RID"
 ```
 
@@ -75,8 +96,11 @@ RID=$(api "$H/registries?q=name%3Dnexus-dockerhub" | jq '.[0].id'); echo "regist
 ## 5. 測試 Harbor 能否登入 Nexus
 
 ```bash
-api -o /dev/null -X POST -d "{\"id\":$RID}" -w 'ping registry: HTTP %{http_code}\n' $H/registries/ping
-api "$H/registries/$RID" | jq -c '{name, type, url, status, insecure, credential: {type: .credential.type, access_key: .credential.access_key}}'
+api -o /dev/null -X POST -d "{\"id\":$RID}" -w 'ping registry: HTTP %{http_code}\n' \
+  $H/registries/ping
+api "$H/registries/$RID" \
+  | jq -c \
+    '{name, type, url, status, insecure, credential: {type: .credential.type, access_key: .credential.access_key}}'
 ```
 
 - `registries/ping` 與 `{"id":$RID}`：Harbor 以 harbor-pull 帳號登入 Nexus，成功才回 200
@@ -86,8 +110,12 @@ api "$H/registries/$RID" | jq -c '{name, type, url, status, insecure, credential
 
 ```bash
 PID=$(api "$H/projects?name=dockerhub" | jq '.[] | select(.name=="dockerhub") | .project_id')
-[ -n "$PID" ] || api -o /dev/null -X POST -d "{\"project_name\":\"dockerhub\",\"registry_id\":$RID,\"storage_limit\":32212254720,\"metadata\":{\"public\":\"false\",\"auto_scan\":\"true\"}}" -w 'create project: HTTP %{http_code}\n' $H/projects
-PID=$(api "$H/projects?name=dockerhub" | jq '.[] | select(.name=="dockerhub") | .project_id'); echo "project id=$PID"
+[ -n "$PID" ] \
+  || api -o /dev/null -X POST -d \
+    "{\"project_name\":\"dockerhub\",\"registry_id\":$RID,\"storage_limit\":32212254720,\"metadata\":{\"public\":\"false\",\"auto_scan\":\"true\"}}" \
+    -w 'create project: HTTP %{http_code}\n' $H/projects
+PID=$(api "$H/projects?name=dockerhub" | jq '.[] | select(.name=="dockerhub") | .project_id')
+echo "project id=$PID"
 ```
 
 - `jq '.[] | select(.name=="dockerhub") | .project_id'`：名稱查詢是模糊比對，只取名稱完全相同的專案 id
@@ -106,7 +134,9 @@ Harbor 建立 proxy cache 專案時會自動產生一條預設政策（7 天、�
 
 ```bash
 RET=$(api "$H/projects/$PID/metadatas/retention_id" | jq -r .retention_id); echo "retention id=$RET"
-api -o /dev/null -X PUT -d "{\"id\":$RET,\"algorithm\":\"or\",\"rules\":[{\"disabled\":false,\"action\":\"retain\",\"template\":\"nDaysSinceLastPull\",\"params\":{\"nDaysSinceLastPull\":14},\"tag_selectors\":[{\"kind\":\"doublestar\",\"decoration\":\"matches\",\"pattern\":\"**\",\"extras\":\"{\\\"untagged\\\":true}\"}],\"scope_selectors\":{\"repository\":[{\"kind\":\"doublestar\",\"decoration\":\"repoMatches\",\"pattern\":\"**\"}]}}],\"trigger\":{\"kind\":\"Schedule\",\"settings\":{\"cron\":\"0 0 3 * * *\"}},\"scope\":{\"level\":\"project\",\"ref\":$PID}}" -w 'update retention: HTTP %{http_code}\n' $H/retentions/$RET
+api -o /dev/null -X PUT -d \
+  "{\"id\":$RET,\"algorithm\":\"or\",\"rules\":[{\"disabled\":false,\"action\":\"retain\",\"template\":\"nDaysSinceLastPull\",\"params\":{\"nDaysSinceLastPull\":14},\"tag_selectors\":[{\"kind\":\"doublestar\",\"decoration\":\"matches\",\"pattern\":\"**\",\"extras\":\"{\\\"untagged\\\":true}\"}],\"scope_selectors\":{\"repository\":[{\"kind\":\"doublestar\",\"decoration\":\"repoMatches\",\"pattern\":\"**\"}]}}],\"trigger\":{\"kind\":\"Schedule\",\"settings\":{\"cron\":\"0 0 3 * * *\"}},\"scope\":{\"level\":\"project\",\"ref\":$PID}}" \
+  -w 'update retention: HTTP %{http_code}\n' $H/retentions/$RET
 ```
 
 - `projects/$PID/metadatas/retention_id`：取得專案自動產生的保留政策 id
@@ -126,7 +156,13 @@ api -o /dev/null -X PUT -d "{\"id\":$RET,\"algorithm\":\"or\",\"rules\":[{\"disa
 
 ```bash
 GC='{"schedule":{"type":"Custom","cron":"0 0 4 * * 0"},"parameters":{"delete_untagged":false,"workers":1}}'
-if [ "$(api $H/system/gc/schedule | jq -r '.schedule.type // "None"')" = None ]; then api -o /dev/null -X POST -d "$GC" -w 'create gc schedule: HTTP %{http_code}\n' $H/system/gc/schedule; else api -o /dev/null -X PUT -d "$GC" -w 'update gc schedule: HTTP %{http_code}\n' $H/system/gc/schedule; fi
+if [ "$(api $H/system/gc/schedule | jq -r '.schedule.type // "None"')" = None ]; then
+  api -o /dev/null -X POST -d "$GC" -w 'create gc schedule: HTTP %{http_code}\n' \
+    $H/system/gc/schedule
+else
+  api -o /dev/null -X PUT -d "$GC" -w 'update gc schedule: HTTP %{http_code}\n' \
+    $H/system/gc/schedule
+fi
 ```
 
 - `"type":"Custom","cron":"0 0 4 * * 0"`：每週日 04:00 執行，在每天 03:00 的保留政策之後

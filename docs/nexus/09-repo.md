@@ -14,7 +14,11 @@ sidebar_position: 9
 ```bash
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
 U=https://nexus.example.internal
-A() { curl -s -K <(printf 'user = "admin:%s"\n' "$(podman secret inspect --showsecret --format '{{.SecretData}}' nexus-admin | sed -n 's/^  password: //p' | base64 -d)") --cacert ~/root_ca.crt "$@"; }
+A() {
+  curl -s \
+    -K <(printf 'user = "admin:%s"\n' "$(podman secret inspect --showsecret --format '{{.SecretData}}' nexus-admin | sed -n 's/^  password: //p' | base64 -d)") \
+    --cacert ~/root_ca.crt "$@"
+}
 ```
 
 - `export XDG_RUNTIME_DIR=/run/user/$(id -u)`：systemd user 環境變數，podman 與 systemctl --user 需要
@@ -25,7 +29,9 @@ A() { curl -s -K <(printf 'user = "admin:%s"\n' "$(podman secret inspect --shows
 ## 2. 建立存放一般檔案的 raw-hosted 儲存庫，並套用清除政策
 
 ```bash
-A -H 'Content-Type: application/json' -X POST -d '{"name":"raw-hosted","online":true,"storage":{"blobStoreName":"default","strictContentTypeValidation":false,"writePolicy":"ALLOW"},"cleanup":{"policyNames":["raw-90d-unused"]}}' -w 'create repo: HTTP %{http_code}\n' $U/service/rest/v1/repositories/raw/hosted
+A -H 'Content-Type: application/json' -X POST \
+  -d '{"name":"raw-hosted","online":true,"storage":{"blobStoreName":"default","strictContentTypeValidation":false,"writePolicy":"ALLOW"},"cleanup":{"policyNames":["raw-90d-unused"]}}' \
+  -w 'create repo: HTTP %{http_code}\n' $U/service/rest/v1/repositories/raw/hosted
 ```
 
 - `"name":"raw-hosted","online":true`：儲存庫名稱，建立後立即上線
@@ -42,7 +48,8 @@ A -H 'Content-Type: application/json' -X POST -d '{"name":"raw-hosted","online":
 
 ```bash
 A $U/service/rest/v1/repositories/raw/hosted/raw-hosted | jq -c .
-A $U/service/rest/internal/cleanup-policies | jq -c '.[] | {name, criteriaLastDownloaded, repositories}'
+A $U/service/rest/internal/cleanup-policies \
+  | jq -c '.[] | {name, criteriaLastDownloaded, repositories}'
 ```
 
 - `jq -c .`：單行顯示完整的儲存庫設定

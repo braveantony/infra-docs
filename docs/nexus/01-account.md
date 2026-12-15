@@ -12,7 +12,8 @@ sidebar_position: 1
 ## 1. 建立執行 Nexus 的專用系統帳號
 
 ```bash
-id nexus >/dev/null 2>&1 || useradd --system --create-home --home-dir /var/lib/nexus --shell /bin/bash nexus
+id nexus >/dev/null 2>&1 \
+  || useradd --system --create-home --home-dir /var/lib/nexus --shell /bin/bash nexus
 ```
 
 - `id nexus >/dev/null 2>&1 ||`：帳號已存在就略過，重跑不會出錯
@@ -23,7 +24,8 @@ id nexus >/dev/null 2>&1 || useradd --system --create-home --home-dir /var/lib/n
 ## 2. 配置 nexus 專用的 subuid/subgid 範圍，供 rootless 容器對應容器內的 UID/GID
 
 ```bash
-grep -q '^nexus:' /etc/subuid || usermod --add-subuids 165536-231071 --add-subgids 165536-231071 nexus
+grep -q '^nexus:' /etc/subuid \
+  || usermod --add-subuids 165536-231071 --add-subgids 165536-231071 nexus
 ```
 
 - `grep -q '^nexus:' /etc/subuid ||`：已配置過就略過
@@ -44,7 +46,10 @@ loginctl enable-linger nexus
 
 
 ```bash
-grep -q 'XDG_RUNTIME_DIR' /var/lib/nexus/.bash_profile || printf '\n# systemctl --user 與 podman 需要（sudo -iu / su - 切換帳號時不會自動設定）\nexport XDG_RUNTIME_DIR=/run/user/$(id -u)\n' >> /var/lib/nexus/.bash_profile
+grep -q 'XDG_RUNTIME_DIR' /var/lib/nexus/.bash_profile \
+  || printf \
+    '\n# systemctl --user 與 podman 需要（sudo -iu / su - 切換帳號時不會自動設定）\nexport XDG_RUNTIME_DIR=/run/user/$(id -u)\n' \
+    >> /var/lib/nexus/.bash_profile
 tail -n 2 /var/lib/nexus/.bash_profile
 ```
 
@@ -67,8 +72,10 @@ loginctl show-user nexus -p Linger -p State
 
 ```bash
 for i in $(seq 1 10); do [ -S /run/user/$(id -u nexus)/bus ] && break; sleep 1; done
-sudo -iu nexus bash -c 'echo "sudo -iu: XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR"; systemctl --user is-system-running || true'
-su - nexus -c 'echo "su -: XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR"; systemctl --user is-system-running || true'
+sudo -iu nexus bash \
+  -c 'echo "sudo -iu: XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR"; systemctl --user is-system-running || true'
+su - nexus \
+  -c 'echo "su -: XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR"; systemctl --user is-system-running || true'
 ```
 
 - `for i in $(seq 1 10) ... [ -S /run/user/$(id -u nexus)/bus ]`：linger 啟用後 user manager 會自動啟動，最多等 10 秒讓 bus socket 出現

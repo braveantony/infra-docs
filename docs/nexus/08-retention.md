@@ -14,7 +14,11 @@ sidebar_position: 8
 ```bash
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
 U=https://nexus.example.internal
-A() { curl -s -K <(printf 'user = "admin:%s"\n' "$(podman secret inspect --showsecret --format '{{.SecretData}}' nexus-admin | sed -n 's/^  password: //p' | base64 -d)") --cacert ~/root_ca.crt "$@"; }
+A() {
+  curl -s \
+    -K <(printf 'user = "admin:%s"\n' "$(podman secret inspect --showsecret --format '{{.SecretData}}' nexus-admin | sed -n 's/^  password: //p' | base64 -d)") \
+    --cacert ~/root_ca.crt "$@"
+}
 ```
 
 - `export XDG_RUNTIME_DIR=/run/user/$(id -u)`：systemd user 環境變數，podman 與 systemctl --user 需要
@@ -28,8 +32,14 @@ A() { curl -s -K <(printf 'user = "admin:%s"\n' "$(podman secret inspect --shows
 AVAIL=$(df -B1 --output=avail /var/lib/nexus | tail -n 1 | tr -d ' ')
 LIMIT=$((40 * 1024 * 1024 * 1024))
 MAX=$((AVAIL * 80 / 100))
-echo "可用空間 ${AVAIL} bytes ($((AVAIL / 1024 / 1024 / 1024)) GiB)；80% 上限 ${MAX} bytes ($((MAX / 1024 / 1024 / 1024)) GiB)；設定值 ${LIMIT} bytes (40 GiB)"
-if [ "$LIMIT" -le "$MAX" ]; then echo "PASS: 40 GiB <= 80% of free disk"; else echo "FAIL: limit exceeds 80% of free disk"; exit 1; fi
+echo \
+  "可用空間 ${AVAIL} bytes ($((AVAIL / 1024 / 1024 / 1024)) GiB)；80% 上限 ${MAX} bytes ($((MAX / 1024 / 1024 / 1024)) GiB)；設定值 ${LIMIT} bytes (40 GiB)"
+if [ "$LIMIT" -le "$MAX" ]; then
+  echo "PASS: 40 GiB <= 80% of free disk"
+else
+  echo "FAIL: limit exceeds 80% of free disk"
+  exit 1
+fi
 ```
 
 - `df -B1 --output=avail /var/lib/nexus`：資料所在檔案系統的可用空間，單位 bytes
@@ -40,7 +50,9 @@ if [ "$LIMIT" -le "$MAX" ]; then echo "PASS: 40 GiB <= 80% of free disk"; else e
 ## 3. 為預設 blob store 設定容量上限
 
 ```bash
-A -H 'Content-Type: application/json' -X PUT -d "{\"path\":\"default\",\"softQuota\":{\"type\":\"spaceUsedQuota\",\"limit\":$LIMIT}}" -w 'soft quota: HTTP %{http_code}\n' $U/service/rest/v1/blobstores/file/default
+A -H 'Content-Type: application/json' -X PUT \
+  -d "{\"path\":\"default\",\"softQuota\":{\"type\":\"spaceUsedQuota\",\"limit\":$LIMIT}}" \
+  -w 'soft quota: HTTP %{http_code}\n' $U/service/rest/v1/blobstores/file/default
 A $U/service/rest/v1/blobstores/default/quota-status
 ```
 
@@ -56,7 +68,9 @@ A $U/service/rest/v1/blobstores/default/quota-status
 ## 4. 建立清除政策，刪除長期沒有被下載的 raw 元件
 
 ```bash
-A -H 'Content-Type: application/json' -X POST -d '{"name":"raw-90d-unused","format":"raw","notes":"components not downloaded for 90 days","criteriaLastDownloaded":90}' -w '\ncleanup policy: HTTP %{http_code}\n' $U/service/rest/internal/cleanup-policies
+A -H 'Content-Type: application/json' -X POST \
+  -d '{"name":"raw-90d-unused","format":"raw","notes":"components not downloaded for 90 days","criteriaLastDownloaded":90}' \
+  -w '\ncleanup policy: HTTP %{http_code}\n' $U/service/rest/internal/cleanup-policies
 ```
 
 - `"name":"raw-90d-unused"`：政策名稱，第 9 章的儲存庫會套用
@@ -74,11 +88,13 @@ A -H 'Content-Type: application/json' -X POST -d '{"name":"raw-90d-unused","form
 cat > ~/task.json <<JSON
 {"type":"blobstore.compact","name":"Compact blob store default (weekly)","enabled":true,"notificationCondition":"FAILURE","frequency":{"schedule":"weekly","startDate":$(date -d 'next sunday 03:00' +%s)000,"timeZoneOffset":"+08:00","recurringDays":[1]},"properties":{"blobstoreName":"default","blobsOlderThan":"0"}}
 JSON
-A -H 'Content-Type: application/json' -X POST -d @$HOME/task.json -o /dev/null -w 'compact task: HTTP %{http_code}\n' $U/service/rest/v1/tasks
+A -H 'Content-Type: application/json' -X POST -d @$HOME/task.json -o /dev/null \
+  -w 'compact task: HTTP %{http_code}\n' $U/service/rest/v1/tasks
 rm -f ~/task.json
 
 # 6. 讀回確認排程設定
-A $U/service/rest/v1/tasks | jq -c '.items[] | select(.type == "blobstore.compact") | {name, schedule, nextRun, properties}'
+A $U/service/rest/v1/tasks \
+  | jq -c '.items[] | select(.type == "blobstore.compact") | {name, schedule, nextRun, properties}'
 ```
 
 - `"type":"blobstore.compact"`、`"blobstoreName":"default"`：compact 預設 blob store

@@ -12,7 +12,11 @@ sidebar_position: 3
 ## 1. 取得 Root CA 指紋，交給 Nexus 主機用來確認下載的 Root CA 是真的
 
 ```bash
-ssh -n 10.0.0.3 'sudo -iu stepca bash -c "XDG_RUNTIME_DIR=/run/user/\$(id -u) podman exec stepca-step-ca step certificate fingerprint /home/step/certs/root_ca.crt"' | tail -1 | ssh 10.0.0.72 'sudo install -m 0644 -o nexus -g nexus /dev/stdin /var/lib/nexus/root_ca.fingerprint'
+ssh -n 10.0.0.3 \
+  'sudo -iu stepca bash -c "XDG_RUNTIME_DIR=/run/user/\$(id -u) podman exec stepca-step-ca step certificate fingerprint /home/step/certs/root_ca.crt"' \
+  | tail -1 \
+  | ssh 10.0.0.72 \
+    'sudo install -m 0644 -o nexus -g nexus /dev/stdin /var/lib/nexus/root_ca.fingerprint'
 ssh -n 10.0.0.72 'sudo cat /var/lib/nexus/root_ca.fingerprint'
 ```
 
@@ -26,7 +30,11 @@ ssh -n 10.0.0.72 'sudo cat /var/lib/nexus/root_ca.fingerprint'
 ## 2. 簽發一次性 token，讓 Nexus 主機自行向 CA 申請伺服器憑證
 
 ```bash
-ssh -n 10.0.0.3 'sudo -iu stepca bash -c "XDG_RUNTIME_DIR=/run/user/\$(id -u) podman exec stepca-step-ca step ca token nexus.example.internal --ca-url https://127.0.0.1:9000 --root /home/step/certs/root_ca.crt --san nexus.example.internal --san dockerhub.nexus.example.internal --san 10.0.0.72 --provisioner admin --password-file /home/step/secrets/provisioner-password"' | tail -1 | ssh 10.0.0.72 'sudo install -m 0600 -o nexus -g nexus /dev/stdin /var/lib/nexus/bootstrap.token'
+ssh -n 10.0.0.3 \
+  'sudo -iu stepca bash -c "XDG_RUNTIME_DIR=/run/user/\$(id -u) podman exec stepca-step-ca step ca token nexus.example.internal --ca-url https://127.0.0.1:9000 --root /home/step/certs/root_ca.crt --san nexus.example.internal --san dockerhub.nexus.example.internal --san 10.0.0.72 --provisioner admin --password-file /home/step/secrets/provisioner-password"' \
+  | tail -1 \
+  | ssh 10.0.0.72 \
+    'sudo install -m 0600 -o nexus -g nexus /dev/stdin /var/lib/nexus/bootstrap.token'
 ```
 
 - `step ca token nexus.example.internal`：簽發主體為 nexus.example.internal 的一次性 token，5 分鐘內有效

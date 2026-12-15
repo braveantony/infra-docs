@@ -12,7 +12,8 @@ sidebar_position: 3
 ## 1. 建立憑證續簽專用的系統帳號
 
 ```bash
-id step-renewer >/dev/null 2>&1 || useradd --system --no-create-home --shell /sbin/nologin step-renewer
+id step-renewer >/dev/null 2>&1 \
+  || useradd --system --no-create-home --shell /sbin/nologin step-renewer
 ```
 
 - `id step-renewer >/dev/null 2>&1 ||`：帳號已存在就略過
@@ -62,7 +63,9 @@ chmod 0755 /usr/local/sbin/step
 ## 5. 取得 Root CA 指紋，用來安全地 bootstrap
 
 ```bash
-FP=$(sudo -u ops ssh -n 10.0.0.3 'sudo -iu stepca bash -c "XDG_RUNTIME_DIR=/run/user/\$(id -u) podman exec stepca-step-ca step certificate fingerprint /home/step/certs/root_ca.crt"' | tail -1)
+FP=$(sudo -u ops ssh -n 10.0.0.3 \
+  'sudo -iu stepca bash -c "XDG_RUNTIME_DIR=/run/user/\$(id -u) podman exec stepca-step-ca step certificate fingerprint /home/step/certs/root_ca.crt"' \
+  | tail -1)
 echo "Root CA fingerprint: $FP"
 ```
 
@@ -75,7 +78,8 @@ echo "Root CA fingerprint: $FP"
 ## 6. 下載並驗證 Root CA，建立 step 連線 CA 的設定
 
 ```bash
-/usr/local/sbin/step ca bootstrap --ca-url https://ca.example.internal:9000 --fingerprint "$FP" --force
+/usr/local/sbin/step ca bootstrap --ca-url https://ca.example.internal:9000 --fingerprint "$FP" \
+  --force
 cat /etc/step/config/defaults.json
 ```
 

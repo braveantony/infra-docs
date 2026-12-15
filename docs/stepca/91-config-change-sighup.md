@@ -32,8 +32,10 @@ cp -p stepca-configmap.yaml stepca-configmap.yaml.$(date +%Y%m%d%H%M%S)
 ## 3. 從 ConfigMap 取出 ca.json 與 defaults.json
 
 ```bash
-awk '/^  ca.json: \|/{f=1;next} /^  [a-z.]+: \|/{f=0} f{sub(/^    /,"");print}' stepca-configmap.yaml > ca.json.edit
-awk '/^  defaults.json: \|/{f=1;next} /^  [a-z.]+: \|/{f=0} f{sub(/^    /,"");print}' stepca-configmap.yaml > defaults.json.edit
+awk '/^  ca.json: \|/{f=1;next} /^  [a-z.]+: \|/{f=0} f{sub(/^    /,"");print}' \
+  stepca-configmap.yaml > ca.json.edit
+awk '/^  defaults.json: \|/{f=1;next} /^  [a-z.]+: \|/{f=0} f{sub(/^    /,"");print}' \
+  stepca-configmap.yaml > defaults.json.edit
 ```
 
 - `awk`：從 `  ca.json: |` 的下一行開始輸出，遇到下一個 `  <檔名>: |` 停止，並去掉每行開頭的 4 格縮排
@@ -42,7 +44,9 @@ awk '/^  defaults.json: \|/{f=1;next} /^  [a-z.]+: \|/{f=0} f{sub(/^    /,"");pr
 ## 4. 修改設定（範例：CA 自身憑證加上一個名稱）
 
 ```bash
-jq 'if (.dnsNames | index("localhost")) then . else .dnsNames += ["localhost"] end' ca.json.edit > ca.json.new && mv ca.json.new ca.json.edit
+jq 'if (.dnsNames | index("localhost")) then . else .dnsNames += ["localhost"] end' \
+  ca.json.edit > ca.json.new \
+  && mv ca.json.new ca.json.edit
 ```
 
 - `.dnsNames += ["localhost"]`：CA 自身憑證加上 localhost
@@ -61,7 +65,12 @@ jq empty ca.json.edit defaults.json.edit && jq -c .dnsNames ca.json.edit
 ## 6. 先更新 ConfigMap，下次重啟時才不會被舊內容蓋回
 
 ```bash
-{ printf 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: stepca-config\ndata:\n  ca.json: |\n'; sed 's/^/    /' ca.json.edit; printf '  defaults.json: |\n'; sed 's/^/    /' defaults.json.edit; } > stepca-configmap.yaml
+{
+  printf 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: stepca-config\ndata:\n  ca.json: |\n'
+  sed 's/^/    /' ca.json.edit
+  printf '  defaults.json: |\n'
+  sed 's/^/    /' defaults.json.edit
+} > stepca-configmap.yaml
 ```
 
 - `sed 's/^/    /'`：每行前面加 4 格縮排，成為 YAML `|` 區塊的內容
@@ -69,7 +78,8 @@ jq empty ca.json.edit defaults.json.edit && jq -c .dnsNames ca.json.edit
 ## 7. 把新的 ca.json 直接寫進執行中容器讀取的設定目錄
 
 ```bash
-podman unshare sh -c "cat ca.json.edit > $(podman volume inspect stepca-config --format '{{.Mountpoint}}')/ca.json"
+podman unshare sh -c \
+  "cat ca.json.edit > $(podman volume inspect stepca-config --format '{{.Mountpoint}}')/ca.json"
 rm -f ca.json.edit defaults.json.edit
 ```
 
@@ -93,7 +103,10 @@ podman logs --since 30s stepca-step-ca 2>&1 | tail -n 5
 
 ```bash
 T1=$(podman inspect stepca-step-ca --format '{{.State.StartedAt}}'); echo "StartedAt after:  $T1"
-grep -q "DNS:localhost" <<<"$(echo | openssl s_client -connect 10.0.0.3:9000 2>/dev/null | openssl x509 -noout -ext subjectAltName)" && [ "$T0" = "$T1" ] && echo "PASS: SIGHUP applied the new SAN without restarting the container"
+grep -q "DNS:localhost" \
+  <<<"$(echo | openssl s_client -connect 10.0.0.3:9000 2>/dev/null | openssl x509 -noout -ext subjectAltName)" \
+  && [ "$T0" = "$T1" ] \
+  && echo "PASS: SIGHUP applied the new SAN without restarting the container"
 ```
 
 - `[ "$T0" = "$T1" ]`：容器啟動時間不變，代表沒有重啟

@@ -38,7 +38,10 @@ systemctl --user stop nexus.service 2>/dev/null || true
 ## 3. 建立三個 named volume 並匯入備份內容
 
 ```bash
-for v in nexus-data nexus-tls nexus-step; do podman volume exists $v || podman volume create $v; podman volume import $v "$B/$v.tar"; done
+for v in nexus-data nexus-tls nexus-step; do
+  podman volume exists $v || podman volume create $v
+  podman volume import $v "$B/$v.tar"
+done
 ```
 
 - `podman volume exists $v || podman volume create $v`：volume 不存在才建立
@@ -52,8 +55,13 @@ podman volume import 只還原 volume 內檔案的擁有者，volume 根目錄�
 
 ```bash
 podman unshare chown 200:200 "$(podman volume inspect nexus-data --format '{{.Mountpoint}}')"
-for v in nexus-tls nexus-step; do podman unshare chown 1000:1000 "$(podman volume inspect $v --format '{{.Mountpoint}}')"; done
-for v in nexus-data nexus-tls nexus-step; do echo "$v: $(podman unshare stat -c '%u:%g %a' "$(podman volume inspect $v --format '{{.Mountpoint}}')")"; done
+for v in nexus-tls nexus-step; do
+  podman unshare chown 1000:1000 "$(podman volume inspect $v --format '{{.Mountpoint}}')"
+done
+for v in nexus-data nexus-tls nexus-step; do
+  echo \
+    "$v: $(podman unshare stat -c '%u:%g %a' "$(podman volume inspect $v --format '{{.Mountpoint}}')")"
+done
 podman unshare ls -ln "$(podman volume inspect nexus-tls --format '{{.Mountpoint}}')"
 ```
 
@@ -69,7 +77,8 @@ podman unshare ls -ln "$(podman volume inspect nexus-tls --format '{{.Mountpoint
 
 
 ```bash
-podman unshare cp "$(podman volume inspect nexus-step --format '{{.Mountpoint}}')/certs/root_ca.crt" ~/root_ca.crt
+podman unshare cp \
+  "$(podman volume inspect nexus-step --format '{{.Mountpoint}}')/certs/root_ca.crt" ~/root_ca.crt
 ls -l ~/root_ca.crt
 ```
 
@@ -79,7 +88,8 @@ ls -l ~/root_ca.crt
 
 ```bash
 install -d -m 0700 ~/.config/containers/systemd
-cp -p "$B"/nexus.yaml "$B"/nexus-config.yaml "$B"/nexus-nginx-main.yaml "$B"/nexus-nginx-site.yaml "$B"/nexus.kube ~/.config/containers/systemd/
+cp -p "$B"/nexus.yaml "$B"/nexus-config.yaml "$B"/nexus-nginx-main.yaml "$B"/nexus-nginx-site.yaml \
+  "$B"/nexus.kube ~/.config/containers/systemd/
 cp -p "$B"/containers.conf ~/.config/containers/containers.conf
 ls -l ~/.config/containers/systemd ~/.config/containers/containers.conf
 ```
@@ -91,7 +101,11 @@ ls -l ~/.config/containers/systemd ~/.config/containers/containers.conf
 ## 7. 重建備份中的所有 secret
 
 ```bash
-for f in "$B"/secret-*.yaml; do n=$(basename "$f" .yaml); n=${n#secret-}; podman secret exists "$n" || podman kube play "$f"; done
+for f in "$B"/secret-*.yaml; do
+  n=$(basename "$f" .yaml)
+  n=${n#secret-}
+  podman secret exists "$n" || podman kube play "$f"
+done
 podman secret ls
 ```
 
@@ -103,8 +117,11 @@ podman secret ls
 
 ```bash
 cd ~/.config/containers/systemd
-podman kube play --start=false --configmap nexus-config.yaml --configmap nexus-nginx-main.yaml --configmap nexus-nginx-site.yaml nexus.yaml && podman kube down nexus.yaml
-podman unshare chown -R 200:200 "$(podman volume inspect nexus-secrets-key --format '{{.Mountpoint}}')"
+podman kube play --start=false --configmap nexus-config.yaml --configmap nexus-nginx-main.yaml \
+  --configmap nexus-nginx-site.yaml nexus.yaml \
+  && podman kube down nexus.yaml
+podman unshare chown \
+  -R 200:200 "$(podman volume inspect nexus-secrets-key --format '{{.Mountpoint}}')"
 podman unshare ls -ln "$(podman volume inspect nexus-secrets-key --format '{{.Mountpoint}}')"
 cd ~
 ```
@@ -125,7 +142,10 @@ systemctl --user start nexus.service
 ## 10. 等待 Nexus 啟動完成，確認服務與三個容器狀態
 
 ```bash
-for i in $(seq 1 60); do grep -q 'Started SonatypeNexusRepositoryApplication' <<<"$(podman logs nexus-nexus 2>&1)" && break; sleep 5; done
+for i in $(seq 1 60); do
+  grep -q 'Started SonatypeNexusRepositoryApplication' <<<"$(podman logs nexus-nexus 2>&1)" && break
+  sleep 5
+done
 systemctl --user --no-pager status nexus.service | sed -n 1,5p
 podman ps --format '{{.Names}} {{.Status}}'
 podman logs nexus-nexus 2>&1 | grep 'Started SonatypeNexusRepositoryApplication'
@@ -136,8 +156,10 @@ podman logs nexus-nexus 2>&1 | grep 'Started SonatypeNexusRepositoryApplication'
 ## 11. 確認各容器對自己的 volume 有寫入權限
 
 ```bash
-podman exec nexus-step sh -c 'touch /tls/.write-test && rm /tls/.write-test && echo "step: /tls writable"'
-podman exec nexus-nexus sh -c 'touch /nexus-data/.write-test && rm /nexus-data/.write-test && echo "nexus: /nexus-data writable"'
+podman exec nexus-step sh \
+  -c 'touch /tls/.write-test && rm /tls/.write-test && echo "step: /tls writable"'
+podman exec nexus-nexus sh \
+  -c 'touch /nexus-data/.write-test && rm /nexus-data/.write-test && echo "nexus: /nexus-data writable"'
 ```
 
 - `touch /tls/.write-test && rm /tls/.write-test`：step 續簽要寫 /tls

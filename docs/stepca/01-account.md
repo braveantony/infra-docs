@@ -12,7 +12,9 @@ sidebar_position: 1
 ## 1. 建立 Step CA 專用的系統帳號，與管理帳號分開
 
 ```bash
-id stepca >/dev/null 2>&1 || useradd --system --create-home --home-dir /var/lib/stepca --shell /bin/bash stepca
+id stepca >/dev/null 2>&1 \
+  || useradd --system --create-home --home-dir /var/lib/stepca \
+    --shell /bin/bash stepca
 ```
 
 - `id stepca ... ||`：帳號已存在就略過，可重複執行
@@ -24,7 +26,8 @@ id stepca >/dev/null 2>&1 || useradd --system --create-home --home-dir /var/lib/
 ## 2. 配置 stepca 專用的 subuid/subgid 範圍，供 rootless podman 對應容器內的 UID/GID
 
 ```bash
-grep -q '^stepca:' /etc/subuid || usermod --add-subuids 165536-231071 --add-subgids 165536-231071 stepca
+grep -q '^stepca:' /etc/subuid \
+  || usermod --add-subuids 165536-231071 --add-subgids 165536-231071 stepca
 ```
 
 - `grep -q '^stepca:' /etc/subuid ||`：已配置過就略過
@@ -45,7 +48,9 @@ loginctl enable-linger stepca
 
 
 ```bash
-grep -q 'XDG_RUNTIME_DIR' /var/lib/stepca/.profile || printf '\n# systemctl --user 與 podman 需要（sudo -iu / su - 切換帳號時不會自動設定）\nexport XDG_RUNTIME_DIR=/run/user/$(id -u)\n' >> /var/lib/stepca/.profile
+grep -q 'XDG_RUNTIME_DIR' /var/lib/stepca/.profile \
+  || printf '\n# systemctl --user 與 podman 需要（sudo -iu / su - 切換帳號時不會自動設定）\nexport XDG_RUNTIME_DIR=/run/user/$(id -u)\n' \
+    >> /var/lib/stepca/.profile
 tail -n 2 /var/lib/stepca/.profile
 ```
 
@@ -68,8 +73,10 @@ loginctl show-user stepca -p Linger -p State
 
 ```bash
 for i in $(seq 1 10); do [ -S /run/user/$(id -u stepca)/bus ] && break; sleep 1; done
-sudo -iu stepca bash -c 'echo "sudo -iu: XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR"; systemctl --user is-system-running || true'
-su - stepca -c 'echo "su -: XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR"; systemctl --user is-system-running || true'
+sudo -iu stepca bash -c \
+  'echo "sudo -iu: XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR"; systemctl --user is-system-running || true'
+su - stepca -c \
+  'echo "su -: XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR"; systemctl --user is-system-running || true'
 ```
 
 - `for i in $(seq 1 10) ... [ -S /run/user/.../bus ]`：linger 啟用後 user manager 會自動啟動，最多等 10 秒直到 bus socket 出現

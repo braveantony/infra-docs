@@ -22,8 +22,13 @@ printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: nexus-dockerhub\ndata:\
 ```bash
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
 U=https://nexus.example.internal
-A() { curl -s -K <(printf 'user = "admin:%s"\n' "$(podman secret inspect --showsecret --format '{{.SecretData}}' nexus-admin | sed -n 's/^  password: //p' | base64 -d)") --cacert ~/root_ca.crt "$@"; }
-podman secret inspect --showsecret --format '{{.SecretData}}' nexus-dockerhub | awk '/^  (username|token): /{print $1, "length=" length($2)}'
+A() {
+  curl -s \
+    -K <(printf 'user = "admin:%s"\n' "$(podman secret inspect --showsecret --format '{{.SecretData}}' nexus-admin | sed -n 's/^  password: //p' | base64 -d)") \
+    --cacert ~/root_ca.crt "$@"
+}
+podman secret inspect --showsecret --format '{{.SecretData}}' nexus-dockerhub \
+  | awk '/^  (username|token): /{print $1, "length=" length($2)}'
 ```
 
 - `export XDG_RUNTIME_DIR=/run/user/$(id -u)`：systemd user 環境變數，podman 與 systemctl --user 需要
@@ -33,7 +38,9 @@ podman secret inspect --showsecret --format '{{.SecretData}}' nexus-dockerhub | 
 ## 2. 建立 Docker 專用的清除政策，刪除長期沒有被下載的映像檔
 
 ```bash
-A -o /dev/null -H 'Content-Type: application/json' -X POST -d '{"name":"docker-90d-unused","format":"docker","notes":"docker components not downloaded for 90 days","criteriaLastDownloaded":90}' -w 'cleanup policy: HTTP %{http_code}\n' $U/service/rest/internal/cleanup-policies
+A -o /dev/null -H 'Content-Type: application/json' -X POST \
+  -d '{"name":"docker-90d-unused","format":"docker","notes":"docker components not downloaded for 90 days","criteriaLastDownloaded":90}' \
+  -w 'cleanup policy: HTTP %{http_code}\n' $U/service/rest/internal/cleanup-policies
 ```
 
 - `"name":"docker-90d-unused","format":"docker"`：Docker 格式專用的清除政策
@@ -44,7 +51,19 @@ A -o /dev/null -H 'Content-Type: application/json' -X POST -d '{"name":"docker-9
 ## 3. 建立 Docker Hub proxy 儲存庫，讓 Harbor 經由 Nexus 拉取 Docker Hub 映像檔
 
 ```bash
-{ podman secret inspect --showsecret --format '{{.SecretData}}' nexus-dockerhub | sed -n 's/^  username: //p' | base64 -d; echo; podman secret inspect --showsecret --format '{{.SecretData}}' nexus-dockerhub | sed -n 's/^  token: //p' | base64 -d; } | jq -R -s 'split("\n") as $c | {name:"dockerhub-proxy", online:true, storage:{blobStoreName:"default", strictContentTypeValidation:true}, cleanup:{policyNames:["docker-90d-unused"]}, proxy:{remoteUrl:"https://registry-1.docker.io", contentMaxAge:1440, metadataMaxAge:1440}, negativeCache:{enabled:true, timeToLive:1440}, httpClient:{blocked:false, autoBlock:true, authentication:{type:"username", username:$c[0], password:$c[1]}}, docker:{v1Enabled:false, forceBasicAuth:true, httpPort:8082}, dockerProxy:{indexType:"HUB"}}' | A -o /dev/null -H 'Content-Type: application/json' -X POST -d @- -w 'docker proxy: HTTP %{http_code}\n' $U/service/rest/v1/repositories/docker/proxy
+{
+  podman secret inspect --showsecret --format '{{.SecretData}}' nexus-dockerhub \
+    | sed -n 's/^  username: //p' \
+    | base64 -d
+  echo
+  podman secret inspect --showsecret --format '{{.SecretData}}' nexus-dockerhub \
+    | sed -n 's/^  token: //p' \
+    | base64 -d
+} \
+  | jq -R \
+    -s 'split("\n") as $c | {name:"dockerhub-proxy", online:true, storage:{blobStoreName:"default", strictContentTypeValidation:true}, cleanup:{policyNames:["docker-90d-unused"]}, proxy:{remoteUrl:"https://registry-1.docker.io", contentMaxAge:1440, metadataMaxAge:1440}, negativeCache:{enabled:true, timeToLive:1440}, httpClient:{blocked:false, autoBlock:true, authentication:{type:"username", username:$c[0], password:$c[1]}}, docker:{v1Enabled:false, forceBasicAuth:true, httpPort:8082}, dockerProxy:{indexType:"HUB"}}' \
+  | A -o /dev/null -H 'Content-Type: application/json' -X POST -d @- \
+    -w 'docker proxy: HTTP %{http_code}\n' $U/service/rest/v1/repositories/docker/proxy
 ```
 
 - `{ ... sed -n 's/^  username: //p' | base64 -d; echo; ... token ... }`：從 secret「nexus-dockerhub」取出帳號與 token 各一行，經管線組成 JSON，不出現在指令列或畫面
@@ -62,10 +81,19 @@ A -o /dev/null -H 'Content-Type: application/json' -X POST -d '{"name":"docker-9
 ## 4. 建立 Harbor 專用的唯讀角色與帳號，並保存帳號密碼供 Harbor 使用
 
 ```bash
-A -o /dev/null -H 'Content-Type: application/json' -X POST -d '{"id":"harbor-pull-role","name":"harbor-pull-role","description":"read dockerhub-proxy only","privileges":["nx-repository-view-docker-dockerhub-proxy-read","nx-repository-view-docker-dockerhub-proxy-browse"],"roles":[]}' -w 'role: HTTP %{http_code}\n' $U/service/rest/v1/security/roles
+A -o /dev/null -H 'Content-Type: application/json' -X POST \
+  -d '{"id":"harbor-pull-role","name":"harbor-pull-role","description":"read dockerhub-proxy only","privileges":["nx-repository-view-docker-dockerhub-proxy-read","nx-repository-view-docker-dockerhub-proxy-browse"],"roles":[]}' \
+  -w 'role: HTTP %{http_code}\n' $U/service/rest/v1/security/roles
 P=$(head -c 24 /dev/urandom | base64 | tr -d '/+=\n')
-printf %s "$P" | jq -R -s '{userId:"harbor-pull", firstName:"Harbor", lastName:"Pull", emailAddress:"harbor-pull@example.internal", password:., status:"active", roles:["harbor-pull-role"]}' | A -o /dev/null -H 'Content-Type: application/json' -X POST -d @- -w 'user harbor-pull: HTTP %{http_code}\n' $U/service/rest/v1/security/users
-printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: nexus-harbor-pull\ndata:\n  password: %s\n' "$(printf %s "$P" | base64 -w0)" | podman kube play -
+printf %s "$P" \
+  | jq -R \
+    -s '{userId:"harbor-pull", firstName:"Harbor", lastName:"Pull", emailAddress:"harbor-pull@example.internal", password:., status:"active", roles:["harbor-pull-role"]}' \
+  | A -o /dev/null -H 'Content-Type: application/json' -X POST -d @- \
+    -w 'user harbor-pull: HTTP %{http_code}\n' $U/service/rest/v1/security/users
+printf \
+  'apiVersion: v1\nkind: Secret\nmetadata:\n  name: nexus-harbor-pull\ndata:\n  password: %s\n' \
+  "$(printf %s "$P" | base64 -w0)" \
+  | podman kube play -
 unset P
 ```
 

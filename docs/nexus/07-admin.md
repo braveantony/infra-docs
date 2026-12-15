@@ -14,8 +14,12 @@ sidebar_position: 7
 ```bash
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
 U=https://nexus.example.internal
-for i in $(seq 1 60); do curl -sf --cacert ~/root_ca.crt -o /dev/null $U/service/rest/v1/status && break; sleep 5; done
-curl -s --cacert ~/root_ca.crt -o /dev/null -w 'status: HTTP %{http_code}\n' $U/service/rest/v1/status
+for i in $(seq 1 60); do
+  curl -sf --cacert ~/root_ca.crt -o /dev/null $U/service/rest/v1/status && break
+  sleep 5
+done
+curl -s --cacert ~/root_ca.crt -o /dev/null \
+  -w 'status: HTTP %{http_code}\n' $U/service/rest/v1/status
 ```
 
 - `export XDG_RUNTIME_DIR=/run/user/$(id -u)`：systemd user 環境變數，podman 與 systemctl --user 需要
@@ -41,9 +45,18 @@ podman exec nexus-nexus ls -l /nexus-data/admin.password
 
 
 ```bash
-A() { curl -s -K <(printf 'user = "admin:%s"\n' "$(podman exec nexus-nexus cat /nexus-data/admin.password)") --cacert ~/root_ca.crt "$@"; }
-A $U/service/rest/v1/system/eula | jq '{accepted: true, disclaimer: .disclaimer}' | A -H 'Content-Type: application/json' -X POST -d @- -w 'eula: HTTP %{http_code}\n' $U/service/rest/v1/system/eula
-A -H 'Content-Type: application/json' -X POST -d '{"acknowledgement":true}' -w 'telemetry: HTTP %{http_code}\n' $U/service/rest/v1/system/mandatory-telemetry-acknowledgement
+A() {
+  curl -s \
+    -K <(printf 'user = "admin:%s"\n' "$(podman exec nexus-nexus cat /nexus-data/admin.password)") \
+    --cacert ~/root_ca.crt "$@"
+}
+A $U/service/rest/v1/system/eula \
+  | jq '{accepted: true, disclaimer: .disclaimer}' \
+  | A -H 'Content-Type: application/json' -X POST -d @- \
+    -w 'eula: HTTP %{http_code}\n' $U/service/rest/v1/system/eula
+A -H 'Content-Type: application/json' -X POST -d '{"acknowledgement":true}' \
+  -w 'telemetry: HTTP %{http_code}\n' \
+  $U/service/rest/v1/system/mandatory-telemetry-acknowledgement
 A $U/service/rest/v1/system/eula | jq .accepted
 ```
 
@@ -58,8 +71,13 @@ A $U/service/rest/v1/system/eula | jq .accepted
 
 ```bash
 NEW=$(head -c 24 /dev/urandom | base64 | tr -d '/+=\n')
-printf %s "$NEW" | A -X PUT -H 'Content-Type: text/plain' --data-binary @- -w 'change-password: HTTP %{http_code}\n' $U/service/rest/v1/security/users/admin/change-password
-printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: nexus-admin\ndata:\n  password: %s\n' "$(printf %s "$NEW" | base64 -w0)" | podman kube play -
+printf %s "$NEW" \
+  | A -X PUT -H 'Content-Type: text/plain' --data-binary @- \
+    -w 'change-password: HTTP %{http_code}\n' \
+    $U/service/rest/v1/security/users/admin/change-password
+printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: nexus-admin\ndata:\n  password: %s\n' \
+  "$(printf %s "$NEW" | base64 -w0)" \
+  | podman kube play -
 unset NEW
 ```
 
@@ -80,8 +98,14 @@ podman exec nexus-nexus ls /nexus-data
 ## 6. 改用新密碼呼叫 API，並關閉匿名存取
 
 ```bash
-A() { curl -s -K <(printf 'user = "admin:%s"\n' "$(podman secret inspect --showsecret --format '{{.SecretData}}' nexus-admin | sed -n 's/^  password: //p' | base64 -d)") --cacert ~/root_ca.crt "$@"; }
-A -H 'Content-Type: application/json' -X PUT -d '{"enabled":false,"userId":"anonymous","realmName":"NexusAuthorizingRealm"}' -w 'anonymous disable: HTTP %{http_code}\n' $U/service/rest/v1/security/anonymous
+A() {
+  curl -s \
+    -K <(printf 'user = "admin:%s"\n' "$(podman secret inspect --showsecret --format '{{.SecretData}}' nexus-admin | sed -n 's/^  password: //p' | base64 -d)") \
+    --cacert ~/root_ca.crt "$@"
+}
+A -H 'Content-Type: application/json' -X PUT \
+  -d '{"enabled":false,"userId":"anonymous","realmName":"NexusAuthorizingRealm"}' \
+  -w 'anonymous disable: HTTP %{http_code}\n' $U/service/rest/v1/security/anonymous
 A $U/service/rest/v1/security/anonymous
 ```
 

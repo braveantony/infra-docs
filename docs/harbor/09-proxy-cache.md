@@ -12,7 +12,8 @@ sidebar_position: 9
 ## 1. 設定防火牆，只放行 Harbor 網路連到 Nexus
 
 ```bash
-firewall-cmd --permanent --direct --add-rule ipv4 filter DOCKER-USER -1 -i harbor0 -d 10.0.0.72 -p tcp --dport 443 -j ACCEPT
+firewall-cmd --permanent --direct --add-rule ipv4 filter DOCKER-USER -1 -i harbor0 \
+  -d 10.0.0.72 -p tcp --dport 443 -j ACCEPT
 firewall-cmd --reload
 iptables -S DOCKER-USER
 ```
@@ -24,7 +25,9 @@ iptables -S DOCKER-USER
 ## 2. 確認 Harbor 能以 TLS 連上 Nexus 的 Docker 入口
 
 ```bash
-docker exec harbor-core curl -sS -o /dev/null -w 'harbor-core -> dockerhub.nexus.example.internal/v2/: HTTP %{http_code}\n' https://dockerhub.nexus.example.internal/v2/
+docker exec harbor-core curl -sS -o /dev/null -w \
+  'harbor-core -> dockerhub.nexus.example.internal/v2/: HTTP %{http_code}\n' \
+  https://dockerhub.nexus.example.internal/v2/
 ```
 
 - `docker exec harbor-core curl`：在 harbor-core 容器內連線，使用容器的信任清單（第 5 章 storage_service.ca_bundle 注入的內部 Root CA）
@@ -188,21 +191,50 @@ Harbor 建立 proxy cache 專案時會自動產生一條規則（保留 7 天內
 ## 9. 驗證網頁操作的結果
 
 ```bash
-api() { curl -sS -K <(sed 's/^/user = "admin:/; s/$/"/' /etc/harbor/secrets/admin-password) --cacert /etc/pki/ca-trust/source/anchors/internal-root-ca.crt -H 'Content-Type: application/json' "$@"; }
+api() {
+  curl -sS -K <(sed 's/^/user = "admin:/; s/$/"/' /etc/harbor/secrets/admin-password) \
+    --cacert /etc/pki/ca-trust/source/anchors/internal-root-ca.crt \
+    -H 'Content-Type: application/json' "$@"
+}
 H=https://harbor.example.internal/api/v2.0
-J=$(api "$H/registries?q=name%3Dnexus-dockerhub" | jq -c '.[0] | {id, name, type, url, insecure, status, credential: {type: .credential.type, access_key: .credential.access_key}}'); echo "$J"; RID=$(jq .id <<<"$J")
-jq -e '.type == "docker-registry" and .url == "https://dockerhub.nexus.example.internal" and (.insecure | not) and .credential.access_key == "harbor-pull"' <<<"${J:-null}" >/dev/null && echo "PASS: registry endpoint nexus-dockerhub points to Nexus with harbor-pull and verifies the certificate"
-P=$(api -o /dev/null -X POST -d "{\"id\":$RID}" -w '%{http_code}' $H/registries/ping); echo "ping registry: HTTP $P"
+J=$(api "$H/registries?q=name%3Dnexus-dockerhub" \
+  | jq -c \
+    '.[0] | {id, name, type, url, insecure, status, credential: {type: .credential.type, access_key: .credential.access_key}}')
+echo "$J"
+RID=$(jq .id <<<"$J")
+jq -e \
+  '.type == "docker-registry" and .url == "https://dockerhub.nexus.example.internal" and (.insecure | not) and .credential.access_key == "harbor-pull"' \
+  <<<"${J:-null}" >/dev/null \
+  && echo \
+    "PASS: registry endpoint nexus-dockerhub points to Nexus with harbor-pull and verifies the certificate"
+P=$(api -o /dev/null -X POST -d "{\"id\":$RID}" -w '%{http_code}' $H/registries/ping)
+echo "ping registry: HTTP $P"
 [ "$P" = 200 ] && echo "PASS: Harbor logs in to Nexus as harbor-pull"
-J=$(api "$H/projects?name=dockerhub" | jq -c '.[] | select(.name == "dockerhub") | {project_id, name, registry_id, metadata}'); echo "$J"; PID=$(jq .project_id <<<"$J")
-jq -e --argjson r "$RID" '.registry_id == $r and .metadata.public == "false" and .metadata.auto_scan == "true"' <<<"${J:-null}" >/dev/null && echo "PASS: project dockerhub is a private proxy cache of nexus-dockerhub with auto scan"
+J=$(api "$H/projects?name=dockerhub" \
+  | jq -c '.[] | select(.name == "dockerhub") | {project_id, name, registry_id, metadata}')
+echo "$J"
+PID=$(jq .project_id <<<"$J")
+jq -e --argjson r "$RID" \
+  '.registry_id == $r and .metadata.public == "false" and .metadata.auto_scan == "true"' \
+  <<<"${J:-null}" >/dev/null \
+  && echo "PASS: project dockerhub is a private proxy cache of nexus-dockerhub with auto scan"
 J=$(api "$H/quotas?reference=project&reference_id=$PID" | jq -c '.[0] | {hard, used}'); echo "$J"
-jq -e '.hard.storage == 32212254720' <<<"${J:-null}" >/dev/null && echo "PASS: project quota is 30 GiB"
+jq -e '.hard.storage == 32212254720' <<<"${J:-null}" >/dev/null \
+  && echo "PASS: project quota is 30 GiB"
 RET=$(api "$H/projects/$PID/metadatas/retention_id" | jq -r .retention_id)
-J=$(api "$H/retentions/$RET" | jq -c '{rules: [.rules[] | select(.disabled | not) | {action, template, params, repo: .scope_selectors.repository[0] | {decoration, pattern}, tags: .tag_selectors[0] | {decoration, pattern, extras}}], cron: .trigger.settings.cron}'); echo "$J"
-jq -e '(.rules | length) == 1 and .rules[0].action == "retain" and .rules[0].template == "nDaysSinceLastPull" and .rules[0].params.nDaysSinceLastPull == 14 and .rules[0].repo == {decoration: "repoMatches", pattern: "**"} and .rules[0].tags.decoration == "matches" and .rules[0].tags.pattern == "**" and (.rules[0].tags.extras | fromjson | .untagged) and .cron == "0 0 3 * * *"' <<<"${J:-null}" >/dev/null && echo "PASS: retention keeps images pulled within 14 days (untagged included), daily at 03:00"
-J=$(api $H/system/gc/schedule | jq -c '{cron: .schedule.cron, parameters: (.job_parameters | fromjson)}'); echo "$J"
-jq -e '.cron == "0 0 4 * * 0" and .parameters.delete_untagged == false' <<<"${J:-null}" >/dev/null && echo "PASS: GC runs Sundays at 04:00 and keeps untagged artifacts"
+J=$(api "$H/retentions/$RET" \
+  | jq -c \
+    '{rules: [.rules[] | select(.disabled | not) | {action, template, params, repo: .scope_selectors.repository[0] | {decoration, pattern}, tags: .tag_selectors[0] | {decoration, pattern, extras}}], cron: .trigger.settings.cron}')
+echo "$J"
+jq -e \
+  '(.rules | length) == 1 and .rules[0].action == "retain" and .rules[0].template == "nDaysSinceLastPull" and .rules[0].params.nDaysSinceLastPull == 14 and .rules[0].repo == {decoration: "repoMatches", pattern: "**"} and .rules[0].tags.decoration == "matches" and .rules[0].tags.pattern == "**" and (.rules[0].tags.extras | fromjson | .untagged) and .cron == "0 0 3 * * *"' \
+  <<<"${J:-null}" >/dev/null \
+  && echo "PASS: retention keeps images pulled within 14 days (untagged included), daily at 03:00"
+J=$(api $H/system/gc/schedule \
+  | jq -c '{cron: .schedule.cron, parameters: (.job_parameters | fromjson)}')
+echo "$J"
+jq -e '.cron == "0 0 4 * * 0" and .parameters.delete_untagged == false' <<<"${J:-null}" >/dev/null \
+  && echo "PASS: GC runs Sundays at 04:00 and keeps untagged artifacts"
 ```
 
 - `api()`：Harbor API 呼叫函式；`curl -K <(sed ...)` 從 process substitution 讀入 `user = "admin:<密碼>"` 設定，密碼取自 /etc/harbor/secrets/admin-password，不出現在指令列或畫面

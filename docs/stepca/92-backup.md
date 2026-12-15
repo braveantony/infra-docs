@@ -38,7 +38,11 @@ podman volume export stepca-certs -o "$B/stepca-certs.tar"
 ## 4. 備份服務定義與設定檔
 
 ```bash
-cp -p ~/.config/containers/systemd/stepca.yaml ~/.config/containers/systemd/stepca-configmap.yaml ~/.config/containers/systemd/stepca.kube ~/.config/containers/containers.conf "$B/"
+cp -p ~/.config/containers/systemd/stepca.yaml \
+  ~/.config/containers/systemd/stepca-configmap.yaml \
+  ~/.config/containers/systemd/stepca.kube \
+  ~/.config/containers/containers.conf \
+  "$B/"
 ```
 
 - `stepca.yaml`：Pod YAML
@@ -50,7 +54,13 @@ cp -p ~/.config/containers/systemd/stepca.yaml ~/.config/containers/systemd/step
 ## 5. 備份 secret，內容不顯示在畫面上
 
 ```bash
-(umask 077; podman secret inspect --showsecret --format '{{.SecretData}}' stepca-secrets > "$B/stepca-secrets.yaml"; podman secret inspect --showsecret --format '{{.SecretData}}' stepca-root-key > "$B/stepca-root-key.yaml")
+(
+  umask 077
+  podman secret inspect --showsecret --format '{{.SecretData}}' stepca-secrets \
+    > "$B/stepca-secrets.yaml"
+  podman secret inspect --showsecret --format '{{.SecretData}}' stepca-root-key \
+    > "$B/stepca-root-key.yaml"
+)
 ```
 
 - `umask 077`：寫出的檔案權限為 0600；放在括號的子 shell 內，只影響這兩個檔案

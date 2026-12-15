@@ -28,7 +28,8 @@ nexus 是系統帳號，journald 不會替它分出可自行讀取的日誌
 
 ```bash
 mkdir -p ~/.config/containers/systemd
-printf '[containers]\nlog_driver = "k8s-file"\nlog_size_max = 10485760\n' > ~/.config/containers/containers.conf
+printf '[containers]\nlog_driver = "k8s-file"\nlog_size_max = 10485760\n' \
+  > ~/.config/containers/containers.conf
 cat ~/.config/containers/containers.conf
 ```
 
@@ -61,7 +62,14 @@ Nexus 第一次啟動時就帶著這把金鑰，就不需要另外執行 re-encr
 
 
 ```bash
-podman secret exists nexus-secrets-key || { K=$(head -c 32 /dev/urandom | base64 -w0); printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: nexus-secrets-key\ndata:\n  nexus-secrets.json: %s\n' "$(printf '{"active":"nexus-key-1","keys":[{"id":"nexus-key-1","key":"%s"}]}' "$K" | base64 -w0)" | podman kube play -; unset K; }
+podman secret exists nexus-secrets-key || {
+  K=$(head -c 32 /dev/urandom | base64 -w0)
+  printf \
+    'apiVersion: v1\nkind: Secret\nmetadata:\n  name: nexus-secrets-key\ndata:\n  nexus-secrets.json: %s\n' \
+    "$(printf '{"active":"nexus-key-1","keys":[{"id":"nexus-key-1","key":"%s"}]}' "$K" | base64 -w0)" \
+    | podman kube play -
+  unset K
+}
 podman secret ls
 ```
 
@@ -76,8 +84,14 @@ podman secret ls
 ## 5. 產生 Nexus 主設定的 ConfigMap
 
 ```bash
-{ printf 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: nexus-config\ndata:\n  nexus.properties: |\n    application-host=127.0.0.1\n    application-port=8081\n    nexus.secrets.file=/nexus-secrets/nexus-secrets.json\n  logback.xml: |\n'
-  podman run --rm --entrypoint cat docker.io/sonatype/nexus3:3.99.2 /opt/sonatype/nexus/etc/logback/logback.xml | sed 's#<maxHistory>90</maxHistory>#<maxHistory>30</maxHistory>#' | sed 's/^/    /'; } > ~/.config/containers/systemd/nexus-config.yaml
+{
+  printf \
+    'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: nexus-config\ndata:\n  nexus.properties: |\n    application-host=127.0.0.1\n    application-port=8081\n    nexus.secrets.file=/nexus-secrets/nexus-secrets.json\n  logback.xml: |\n'
+  podman run --rm --entrypoint cat \
+    docker.io/sonatype/nexus3:3.99.2 /opt/sonatype/nexus/etc/logback/logback.xml \
+    | sed 's#<maxHistory>90</maxHistory>#<maxHistory>30</maxHistory>#' \
+    | sed 's/^/    /'
+} > ~/.config/containers/systemd/nexus-config.yaml
 grep -c '<maxHistory>30<' ~/.config/containers/systemd/nexus-config.yaml
 grep -c '<maxHistory>90<' ~/.config/containers/systemd/nexus-config.yaml || true
 ```

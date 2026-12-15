@@ -23,7 +23,8 @@ stepca 是系統帳號，journald 不會替它分出可自行讀取的日誌，�
 
 ```bash
 mkdir -p ~/.config/containers
-printf '[containers]\nlog_driver = "k8s-file"\nlog_size_max = 10485760\n' > ~/.config/containers/containers.conf
+printf '[containers]\nlog_driver = "k8s-file"\nlog_size_max = 10485760\n' \
+  > ~/.config/containers/containers.conf
 cat ~/.config/containers/containers.conf
 ```
 
@@ -96,7 +97,9 @@ YAML
 
 ```bash
 cd ~/.config/containers/systemd
-podlet --unit-directory --name stepca --install --skip-services-check --overwrite podman kube play --configmap stepca-configmap.yaml stepca.yaml
+podlet --unit-directory --name stepca --install \
+  --skip-services-check --overwrite \
+  podman kube play --configmap stepca-configmap.yaml stepca.yaml
 cat stepca.kube
 ```
 
@@ -112,7 +115,8 @@ cat stepca.kube
 ```bash
 systemctl --user stop stepca.service || true
 podman pod exists stepca && podman kube down stepca.yaml
-podman kube play --start=false --configmap stepca-configmap.yaml stepca.yaml && podman kube down stepca.yaml
+podman kube play --start=false --configmap stepca-configmap.yaml stepca.yaml \
+  && podman kube down stepca.yaml
 ```
 
 - `systemctl --user stop`、`podman pod exists stepca && podman kube down`：服務已在跑時，先停止並移除舊 pod
@@ -122,7 +126,8 @@ podman kube play --start=false --configmap stepca-configmap.yaml stepca.yaml && 
 ## 6. 讓容器內的 step 使用者能讀取 secret 檔案
 
 ```bash
-podman unshare chown -R 1000:1000 "$(podman volume inspect stepca-secrets --format '{{.Mountpoint}}')"
+podman unshare chown -R 1000:1000 \
+  "$(podman volume inspect stepca-secrets --format '{{.Mountpoint}}')"
 ```
 
 - `podman unshare chown -R 1000:1000`：擁有者改成容器內的 step（UID 1000）
@@ -160,7 +165,8 @@ podman exec stepca-step-ca step certificate fingerprint /home/step/certs/root_ca
 ## 10. 確認實際執行狀態符合 Pod YAML 的安全規格
 
 ```bash
-podman inspect stepca-step-ca --format 'User={{.Config.User}} ReadOnlyRootfs={{.HostConfig.ReadonlyRootfs}} SecurityOpt={{.HostConfig.SecurityOpt}} CapDrop={{.HostConfig.CapDrop}} CapAdd={{.HostConfig.CapAdd}}'
+podman inspect stepca-step-ca \
+  --format 'User={{.Config.User}} ReadOnlyRootfs={{.HostConfig.ReadonlyRootfs}} SecurityOpt={{.HostConfig.SecurityOpt}} CapDrop={{.HostConfig.CapDrop}} CapAdd={{.HostConfig.CapAdd}}'
 podman top stepca-step-ca user huser capeff args
 podman unshare ls -ln "$(podman volume inspect stepca-secrets --format '{{.Mountpoint}}')"
 ```

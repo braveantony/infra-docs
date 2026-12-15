@@ -130,7 +130,8 @@ YAML
 
 ```bash
 cd ~/.config/containers/systemd
-podlet --unit-directory --name nexus --install --skip-services-check --overwrite podman kube play --configmap nexus-config.yaml,nexus-nginx-main.yaml,nexus-nginx-site.yaml nexus.yaml
+podlet --unit-directory --name nexus --install --skip-services-check --overwrite podman kube play \
+  --configmap nexus-config.yaml,nexus-nginx-main.yaml,nexus-nginx-site.yaml nexus.yaml
 cat nexus.kube
 ```
 
@@ -145,7 +146,9 @@ cat nexus.kube
 
 ```bash
 systemctl --user stop nexus.service || true
-podman kube play --start=false --configmap nexus-config.yaml --configmap nexus-nginx-main.yaml --configmap nexus-nginx-site.yaml nexus.yaml && podman kube down nexus.yaml
+podman kube play --start=false --configmap nexus-config.yaml --configmap nexus-nginx-main.yaml \
+  --configmap nexus-nginx-site.yaml nexus.yaml \
+  && podman kube down nexus.yaml
 ```
 
 - `systemctl --user stop nexus.service || true`：服務若已在跑則先停止，沒在跑也不報錯
@@ -156,7 +159,8 @@ podman kube play --start=false --configmap nexus-config.yaml --configmap nexus-n
 ## 5. 讓 Nexus 讀得到 secret 加密金鑰檔
 
 ```bash
-podman unshare chown -R 200:200 "$(podman volume inspect nexus-secrets-key --format '{{.Mountpoint}}')"
+podman unshare chown \
+  -R 200:200 "$(podman volume inspect nexus-secrets-key --format '{{.Mountpoint}}')"
 podman unshare ls -ln "$(podman volume inspect nexus-secrets-key --format '{{.Mountpoint}}')"
 ```
 
@@ -175,7 +179,10 @@ systemctl --user start nexus.service
 ## 7. 等待 Nexus 啟動完成，確認服務與三個容器狀態
 
 ```bash
-for i in $(seq 1 60); do grep -q 'Started SonatypeNexusRepositoryApplication' <<<"$(podman logs nexus-nexus 2>&1)" && break; sleep 5; done
+for i in $(seq 1 60); do
+  grep -q 'Started SonatypeNexusRepositoryApplication' <<<"$(podman logs nexus-nexus 2>&1)" && break
+  sleep 5
+done
 systemctl --user --no-pager status nexus.service | sed -n 1,5p
 podman ps --format '{{.Names}} {{.Status}}'
 ```
