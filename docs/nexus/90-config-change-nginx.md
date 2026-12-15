@@ -1,6 +1,6 @@
 ---
 title: "附錄 A 修改 nginx 站台設定"
-sidebar_position: 11
+sidebar_position: 12
 ---
 
 # 附錄 A　修改 nginx 站台設定

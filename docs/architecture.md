@@ -10,7 +10,7 @@ sidebar_position: 2
 **功能需求**
 
 - 內部服務都使用內部 CA 簽發的憑證，到期前自動續簽，續簽時不需要人工介入，也不中斷連線。
-- Harbor 必須在**不能上網**的網路中運作，仍要能做弱點掃描（Trivy）並產生 SBOM。
+- Harbor 必須在**不能上網**的網路中運作，仍要能做弱點掃描（Trivy）並產生 SBOM；漏洞資料庫經 Nexus 自動更新。
 - Harbor 的使用者要能取得 Docker Hub 的映像檔，但 Harbor 本身不能直接連外網。
 - Nexus 提供檔案倉庫（raw），並作為 Docker Hub 的代理。
 
@@ -54,16 +54,17 @@ flowchart TB
 ```mermaid
 flowchart TB
   client["用戶端"] --> harbor["Harbor（10.0.0.71）<br/>dockerhub 專案"]
-  harbor -- "只放行到 Nexus 443" --> nexus["Nexus（10.0.0.72）<br/>dockerhub-proxy"]
+  harbor -- "只放行到 Nexus 443<br/>映像檔與 Trivy 資料庫" --> nexus["Nexus（10.0.0.72）<br/>dockerhub-proxy"]
   harbor -. "其他對外連線一律丟棄" .-x internet(("網際網路"))
   nexus -- "Docker Hub 帳號與 token" --> hub[("Docker Hub")]
+  nexus -- "公開資料" --> ghcr[("ghcr.io")]
 ```
 
 | 主機 | 對外開放 | 可以主動連線到 |
 |---|---|---|
 | Step CA | 9000 | 無 |
 | Harbor 主機 | 443；9090（metrics，只限內網） | Harbor 容器網路：只能連 Nexus 的 443。主機本身：Step CA（續簽憑證） |
-| Nexus | 443（兩個站台：`nexus.` 與 `dockerhub.nexus.`） | Docker Hub、Step CA |
+| Nexus | 443（兩個站台：`nexus.` 與 `dockerhub.nexus.`） | Docker Hub、ghcr.io、Step CA |
 
 ## 信任鏈與憑證
 

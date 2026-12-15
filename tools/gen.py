@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """由 Infra repo 中實際驗證過的指令檔與手冊產生 Docusaurus 文件，並遮蔽內部資訊。
 用法: python3 -I tools/gen.py <Infra repo 路徑>"""
-import json, re, shutil, sys, pathlib
+import hashlib, json, re, shutil, sys, pathlib
 
 SRC = pathlib.Path(sys.argv[1])
 OUT = pathlib.Path(__file__).resolve().parent.parent / "docs"
@@ -151,33 +151,18 @@ def step_page(path, chapter, pos, comp_title, local):
             out.append(f"![{md_escape(cap)}](./img/{img.name})\n\n*{'畫面' if m.get('ui') else '畫面佐證'}：{md_escape(cap)}*\n")
     return clean("\n".join(out))
 
-def text_sections(text):
-    """手冊的純文字段落：標題是上下兩行都是分隔線（---- 或 ====）的那一行，例如「一、架構」「附錄 B  維運」"""
-    rule = re.compile(r"^(-{20,}|={20,})$")
-    lines = [l for l in text.splitlines() if not l.startswith("#@")]
-    secs, cur, body, k = [], None, [], 0
-    while k < len(lines):
-        l = lines[k]
-        if k > 0 and rule.match(lines[k - 1]) and k + 1 < len(lines) and rule.match(lines[k + 1]) and l.strip():
-            if cur is not None:
-                secs.append((cur, body))
-            cur, body = re.sub(r"^[一二三四五六七八九十]+、", "", l.strip()), []
-            k += 2
-            continue
-        if not rule.match(l) and cur is not None:
-            body.append(l)
-        k += 1
-    if cur is not None:
-        secs.append((cur, body))
-    return secs
+# 手寫頁與它對應的手冊來源；來源改了，手寫頁的 source_sha256 就對不上，產生器直接失敗
+HANDWRITTEN = {"overview.md": "manual-head.txt", "operations.md": "manual-tail.txt"}
 
-def text_page(text, title, pos, intro=""):
-    out = [f"---\ntitle: \"{title}\"\nsidebar_position: {pos}\n---\n", f"# {title}\n", intro]
-    for name, body in text_sections(text):
-        b = "\n".join(body).strip("\n")
-        if b:
-            out.append(f"## {md_escape(name)}\n\n```text\n{b}\n```\n")
-    return clean("\n".join(out))
+def check_handwritten(d, comp):
+    for page, src in HANDWRITTEN.items():
+        f = d / page
+        want = hashlib.sha256((SRC / comp / src).read_bytes()).hexdigest()[:12]
+        if not f.exists():
+            sys.exit(f"缺少手寫頁 {f}（對應 {comp}/{src}，source_sha256: {want}）")
+        m = re.search(r"^source_sha256: (\w+)$", f.read_text(encoding="utf-8"), re.M)
+        if not m or m.group(1) != want:
+            sys.exit(f"{comp}/{src} 已變更：請把變更同步到手寫頁 {f}，再把 front matter 的 source_sha256 改成 {want}")
 
 
 def fill_sop_chapters(docs):
@@ -214,8 +199,7 @@ def main():
         (d / "_category_.json").write_text(json.dumps(
             {"label": comp_title, "position": 10 + cpos, "link": {"type": "doc", "id": f"{comp}/overview"}},
             ensure_ascii=False, indent=2), encoding="utf-8")
-        if not (d / "overview.md").exists():
-            sys.exit(f"缺少手寫的總覽頁 {d / 'overview.md'}")
+        check_handwritten(d, comp)
         local = meta((SRC / comp / "manual-head.txt").read_text(encoding="utf-8").splitlines()).get("local", "local")
         pos = 1
         for p in sorted((SRC / comp / "steps").glob("[0-9]*.sh")):
@@ -223,9 +207,6 @@ def main():
             chapter = str(n) if n < 90 else "ABCDEFGHIJ"[n - 90]
             (d / f"{p.stem}.md").write_text(step_page(p, chapter, pos, comp_title, local), encoding="utf-8")
             pos += 1
-        (d / "operations.md").write_text(text_page(
-            (SRC / comp / "manual-tail.txt").read_text(encoding="utf-8"), f"{comp_title} 維運與疑難排解", 99,
-            f"{comp_title} 日常維運、驗證方式與常見問題。\n"), encoding="utf-8")
         for v in sorted((SRC / comp / "verify").glob("v*.sh")):
             m = meta(v.read_text(encoding="utf-8").splitlines())
             verify_rows.append((comp_title, v.name, m.get("title", ""), m.get("host", ""), m.get("user", "")))
