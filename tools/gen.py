@@ -214,9 +214,8 @@ def main():
         (d / "_category_.json").write_text(json.dumps(
             {"label": comp_title, "position": 10 + cpos, "link": {"type": "doc", "id": f"{comp}/overview"}},
             ensure_ascii=False, indent=2), encoding="utf-8")
-        (d / "overview.md").write_text(text_page(
-            (SRC / comp / "manual-head.txt").read_text(encoding="utf-8"), f"{comp_title} 總覽", 0,
-            f"{comp_title} 的架構、檔案位置與前置條件。後續各章依序執行即可從零建置完成。\n"), encoding="utf-8")
+        if not (d / "overview.md").exists():
+            sys.exit(f"缺少手寫的總覽頁 {d / 'overview.md'}")
         local = meta((SRC / comp / "manual-head.txt").read_text(encoding="utf-8").splitlines()).get("local", "local")
         pos = 1
         for p in sorted((SRC / comp / "steps").glob("[0-9]*.sh")):
