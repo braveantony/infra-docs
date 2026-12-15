@@ -1,6 +1,6 @@
 ---
 title: "附錄 B 修改 Nexus 主設定"
-sidebar_position: 12
+sidebar_position: 13
 ---
 
 # 附錄 B　修改 Nexus 主設定

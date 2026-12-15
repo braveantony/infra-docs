@@ -1,5 +1,6 @@
 ---
 title: "Nexus Repository 總覽"
+source_sha256: 75d9b0f350ca
 sidebar_position: 0
 ---
 
@@ -31,6 +32,7 @@ flowchart LR
 | 主機 | 10.0.0.72，RHEL 9.9，SELinux enforcing |
 | 網址 | `https://nexus.example.internal` |
 | Docker Hub 代理 | `https://dockerhub.nexus.example.internal`，見第 10 章 |
+| Trivy 資料庫代理 | 儲存庫 `ghcr-proxy`，唯一開放匿名讀取，見第 11 章 |
 | 執行方式 | rootless Podman，系統帳號 `nexus`，Quadlet 產生 `nexus.service` |
 | 憑證 | Step CA 簽發，效期 720h，到 2/3 時自動續簽 |
 | 記憶體 | 主機 7 GB，JVM heap 2703 MB，首次啟動約 30 秒 |
@@ -89,6 +91,7 @@ Nexus Community Edition 有使用量上限，並強制遙測。第 7 章會接�
 |---|---|
 | 容器內 UID | nexus 200，nginx 與 step 1000 |
 | 服務埠 | 443/tcp 對外；8081 只在 pod 內部 |
+| 匿名存取 | 只能讀取 `ghcr-proxy`，其他儲存庫都要登入 |
 | 套用設定 | nginx 送 SIGHUP，見附錄 A；Nexus 要重啟服務，見附錄 B |
 | 設定檢查 | nginx 用 `nginx -t`；`logback.xml` 用 xmllint |
 | 保留政策 | blob store 上限 40 GiB；90 天沒被下載的元件刪除；Nexus log 保留 30 天；容器 log 10 MiB |

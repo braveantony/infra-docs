@@ -1,5 +1,6 @@
 ---
 title: "Harbor 總覽"
+source_sha256: 8e0580e98bcf
 sidebar_position: 0
 ---
 
@@ -35,7 +36,7 @@ flowchart LR
 | 憑證 | Step CA 簽發，效期 30 天，剩約 10 天時自動續簽 |
 | 續簽工具 | step-cli 容器，以系統帳號 `step-renewer` 執行 |
 | 換證 | nginx 重新載入，不中斷連線 |
-| 弱點掃描 | Trivy 離線模式，資料庫由主機下載後放入 |
+| 弱點掃描 | Trivy，資料庫經 Nexus 自動更新，見第 12 章 |
 | Docker Hub | 專案 `dockerhub` 經 Nexus 取得，見第 9 章 |
 | Metrics | `http://harbor.example.internal:9090/metrics`，只限內網 |
 
@@ -75,7 +76,7 @@ Harbor 容器網路固定使用 bridge `harbor0`。
 ## 開始前要準備
 
 1. DNS：`harbor.example.internal` 指向 Harbor 主機，`ca.example.internal` 指向 CA 主機。
-2. Step CA 已建置完成。第 9 章另需 Nexus 完成第 10 章。
+2. Step CA 已建置完成。第 9 章另需 Nexus 完成第 10 章，第 12 章另需 Nexus 完成第 11 章。
 3. 執行者能以 SSH 金鑰登入 CA 主機，且在 CA 主機上 sudo 不需密碼。
 4. 各章以 root 執行，每一章在同一個 shell 依序執行。
 5. 第 5 章的防火牆規則寫死網卡名稱 `ens18`，請先以 `ip -br addr` 確認。

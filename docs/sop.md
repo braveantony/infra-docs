@@ -54,7 +54,9 @@ flowchart TD
   harbor --> hproxy[步驟 6 Harbor 第 9 章]
   nproxy --> hproxy
   hproxy --> client[步驟 7 Harbor 第 10–11 章]
-  client --> verify[步驟 8 驗證]
+  nproxy --> trivy[步驟 8 Nexus 第 11 章<br/>Harbor 第 12 章]
+  client --> verify[步驟 9 驗證]
+  trivy --> verify
 ```
 
 ## 詳細步驟
@@ -170,7 +172,27 @@ flowchart TD
 
 - **產出**：client 以唯讀 robot 帳號拉取 `harbor.example.internal/dockerhub/<映像檔>`，例如 `docker.io/library/alpine:3.21` 寫成 `harbor.example.internal/dockerhub/library/alpine:3.21`。
 
-### 步驟 8：驗證
+### 步驟 8：讓 Trivy 資料庫自動更新
+
+- **誰**：平台管理員
+- **前提**：步驟 3、步驟 5 完成。
+- **目錄**：先做 Nexus Repository，再做 Harbor
+
+<!-- chapters:nexus:11-11 -->
+
+- [第 11 章 建立 Trivy 資料庫 proxy 儲存庫](nexus/11-trivy-db-proxy.md)
+
+<!-- end chapters -->
+
+<!-- chapters:harbor:12-12 -->
+
+- [第 12 章 Trivy 資料庫自動更新](harbor/12-trivy-auto-update.md)
+
+<!-- end chapters -->
+
+- **產出**：Nexus 的 `ghcr-proxy` 只開放這一個儲存庫匿名讀取；Harbor 的 Trivy 在資料庫過期後，下一次掃描前自動經 Nexus 下載新版。
+
+### 步驟 9：驗證
 
 - **誰**：平台管理員
 - **怎麼做**：

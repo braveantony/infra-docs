@@ -1,6 +1,6 @@
 ---
 title: "附錄 A 以 API 建立 Proxy Cache 設定"
-sidebar_position: 12
+sidebar_position: 13
 ---
 
 # 附錄 A　以 API 建立 Proxy Cache 設定

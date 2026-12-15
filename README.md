@@ -4,7 +4,7 @@ Step CA + Harbor + Nexus 建置手冊的 Docusaurus 網站，發布於 GitHub Pa
 
 - `docs/intro.md`、`architecture.md`、`sop.md`、`checklists.md`：手寫頁面，分別依照 anthropics/knowledge-work-plugins 的
   `engineering/documentation`、`engineering/system-design`、`operations/process-doc`、`engineering/deploy-checklist` 技能撰寫。
-- `docs/stepca/`、`docs/harbor/`、`docs/nexus/`、`docs/verification.md`：由 `tools/gen.py` 從實機驗證過的指令檔自動產生，請勿手動修改。例外：各元件的 `overview.md` 是手寫的總覽頁。
+- `docs/stepca/`、`docs/harbor/`、`docs/nexus/`、`docs/verification.md`：由 `tools/gen.py` 從實機驗證過的指令檔自動產生，請勿手動修改。例外：各元件的 `overview.md`（總覽）與 `operations.md`（維運與疑難排解）是手寫頁；front matter 的 `source_sha256` 記錄對應手冊段落的指紋，手冊改了產生器會失敗，提醒同步。
 
 ## 重新產生與建置
 
