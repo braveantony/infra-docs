@@ -132,7 +132,10 @@ def step_page(path, chapter, pos, comp_title, local):
            f":::info 執行位置\n主機 `{m.get('host','')}`，身分 `{m.get('user','')}`。"
            + (f"本章以網頁操作。編號步驟對應截圖上的紅框「步驟N」；截圖來自驗證時以無頭瀏覽器實際照本章步驟點選建立的錄影存證（`{m['ui']}`），"
               f"最後一步的指令與錄影執行的指令檔相同（`{path.parent.parent.name}/steps/{path.name}`）。\n:::\n" if m.get("ui") else
-              f"本頁指令與 {comp_title} 驗證時錄影執行的指令檔相同（`{path.parent.parent.name}/steps/{path.name}`）。\n:::\n")]
+              f"本頁指令與 {comp_title} 驗證時錄影執行的指令檔相同（`{path.parent.parent.name}/steps/{path.name}`）。\n:::\n")
+           # 公開版已把內部名稱換成範例值，照抄會找不到檔案或主機
+           + ":::caution 範例值\n本頁的主機名稱、IP，以及含內部名稱的檔名（例如 `example.internal`、`10.0.0.x`、`internal-root-ca.crt`）"
+             "都是替換過的範例值。照做時請換成你環境的實際值，並在「執行位置」指定的主機上執行。\n:::\n"]
     for num, desc, code, params in parse_steps(t):
         out.append(f"## {num}. {md_escape(desc[0])}\n")
         if len(desc) > 1:

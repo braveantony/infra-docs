@@ -8,6 +8,9 @@ sidebar_position: 9
 :::info 執行位置
 主機 `10.0.0.71`，身分 `root`。本章以網頁操作。編號步驟對應截圖上的紅框「步驟N」；截圖來自驗證時以無頭瀏覽器實際照本章步驟點選建立的錄影存證（`ui-shots/harbor-09-gui.js`），最後一步的指令與錄影執行的指令檔相同（`harbor/steps/09-proxy-cache.sh`）。
 :::
+:::caution 範例值
+本頁的主機名稱、IP，以及含內部名稱的檔名（例如 `example.internal`、`10.0.0.x`、`internal-root-ca.crt`）都是替換過的範例值。照做時請換成你環境的實際值，並在「執行位置」指定的主機上執行。
+:::
 
 ## 1. 設定防火牆，只放行 Harbor 網路連到 Nexus
 
