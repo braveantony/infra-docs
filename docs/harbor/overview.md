@@ -16,15 +16,30 @@ Harbor 是內部的映像檔倉庫，在不能上網的網路中運作，並能�
 
 ```mermaid
 flowchart LR
-  client["用戶端"] -- "443" --> harbor
-  subgraph H["Harbor 主機 10.0.0.71"]
-    harbor["Harbor 容器群<br/>docker compose"]
-    renew["cert-renewer timer<br/>每 5 分鐘檢查"]
+  client["Client"] -- "HTTPS" --> nginx
+  subgraph H["Harbor 主機"]
+    nginx["nginx"] --> harbor["Harbor"]
+    trivy["Trivy"]
+    timer["systemd timer"]
   end
-  harbor -- "只放行 443" --> nexus["Nexus 10.0.0.72"]
-  harbor -. "其他對外連線丟棄" .-x net(("網際網路"))
-  renew -- "mTLS 續簽" --> ca["Step CA 10.0.0.3"]
+  harbor -- "Proxy Cache" --> nexus["Nexus"]
+  trivy -- "漏洞資料庫" --> nexus
+  timer -- "續簽憑證" --> ca["Step CA"]
 ```
+
+**名詞**
+
+- **nginx**：Harbor 內建的網頁伺服器，負責 HTTPS。
+- **Proxy Cache**：Harbor 官方功能，代替使用者去外部 registry 拉取映像檔並留一份副本。
+- **Trivy**：Harbor 內建的弱點掃描工具。
+
+**流程**
+
+1. Client 經 HTTPS 連到 Harbor，由 nginx 接收後交給 Harbor。
+2. 拉取 Docker Hub 映像檔時，Harbor 以 Proxy Cache 向 Nexus 取得。
+3. Trivy 掃描映像檔；漏洞資料庫過期時，向 Nexus 下載新版。
+4. systemd timer 定期向 Step CA 續簽 Harbor 的憑證。
+5. Harbor 的容器只能連到 Nexus，其他對外連線都被防火牆擋掉。
 
 | 項目 | 內容 |
 |---|---|

@@ -4,7 +4,7 @@
 
 /* Mermaid 圖：一般顯示時撐滿內容寬度，點一下全螢幕放大（圖層由 src/clientModules/mermaidZoom.js 建立） */
 .docusaurus-mermaid-container { cursor: zoom-in; text-align: center; }
-.docusaurus-mermaid-container svg { width: 100% !important; max-width: 100% !important; height: auto; }
+.docusaurus-mermaid-container svg { width: 100% !important; max-width: 100% !important; height: auto; max-height: 560px; }
 .mermaid-overlay {
   position: fixed; inset: 0; z-index: 10000; overflow: auto; cursor: zoom-out;
   padding: 2rem; background: var(--ifm-background-surface-color, #fff); text-align: center;

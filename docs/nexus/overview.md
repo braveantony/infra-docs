@@ -17,15 +17,28 @@ Nexus 提供檔案倉庫，並代理 Docker Hub，讓不能上網的 Harbor 也�
 一個 Pod 裡有三個容器：nginx 負責 HTTPS，nexus 是倉庫本體，step 負責續簽憑證。
 
 ```mermaid
-flowchart LR
-  client["用戶端、Harbor"] -- "443" --> nginx
-  subgraph P["Pod nexus"]
-    nginx["nginx<br/>終止 TLS"] --> nexus["nexus<br/>倉庫"]
-    step["step<br/>自動續簽"] -- "SIGHUP" --> nginx
+flowchart TB
+  client["Client、Harbor"] -- "HTTPS" --> nginx
+  subgraph P["Pod"]
+    nginx["nginx"] --> nexus["Nexus Repository"]
+    step["step sidecar"] -- "reload" --> nginx
   end
-  nexus --> hub[("Docker Hub")]
   step -- "續簽" --> ca["Step CA"]
+  nexus -- "Proxy Repository" --> hub[("Docker Hub")]
+  nexus -- "Proxy Repository" --> ghcr[("GitHub Container Registry")]
 ```
+
+**名詞**
+
+- **Pod**：一組一起執行的容器，這裡有 nginx、Nexus Repository、step 三個。
+- **Proxy Repository**：Nexus 官方功能，代替別人去外部下載並留一份副本。
+- **sidecar**：和主程式放在同一個 Pod、負責輔助工作的容器。
+
+**流程**
+
+1. Client 與 Harbor 經 HTTPS 連到 nginx，nginx 再轉給 Nexus Repository。
+2. Nexus 沒有副本時，透過 Proxy Repository 向 Docker Hub 或 GitHub Container Registry 下載。
+3. step sidecar 在背景向 Step CA 續簽憑證，換證後通知 nginx 載入新憑證。
 
 | 項目 | 內容 |
 |---|---|

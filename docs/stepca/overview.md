@@ -16,12 +16,25 @@ Step CA 是內部的憑證中心。Harbor 與 Nexus 的 HTTPS 憑證都由它簽
 
 ```mermaid
 flowchart LR
-  harbor["Harbor 主機"] -- "簽發、續簽" --> pod
-  nexus["Nexus 主機"] -- "簽發、續簽" --> pod
-  subgraph CA["CA 主機 10.0.0.3"]
-    svc["stepca.service"] -- "啟動" --> pod["step-ca 容器<br/>監聽 9000"]
+  harbor["Harbor"] -- "申請、續簽憑證" --> ca
+  nexus["Nexus"] -- "申請、續簽憑證" --> ca
+  subgraph CA["CA 主機"]
+    svc["systemd"] -- "啟動" --> ca["Pod<br/>step-ca"]
+    sec["podman secret"] -. "私鑰密碼" .-> ca
   end
 ```
+
+**名詞**
+
+- **step-ca**：Smallstep 官方的憑證中心軟體。
+- **Pod**：一組一起執行的容器，這裡只有 step-ca 一個。
+- **podman secret**：Podman 保存密碼的機制，密碼不會出現在設定檔裡。
+
+**流程**
+
+1. 開機時，systemd 自動啟動 step-ca 的 Pod，監聽 9000 埠。
+2. CA 私鑰的密碼存在 podman secret，啟動時交給 step-ca。
+3. Harbor 與 Nexus 第一次申請憑證時，用管理員簽發的一次性 token；之後用現有憑證自動續簽。
 
 | 項目 | 內容 |
 |---|---|
