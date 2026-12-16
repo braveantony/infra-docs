@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """由 Infra repo 中實際驗證過的指令檔與手冊產生 Docusaurus 文件，並遮蔽內部資訊。
 用法: python3 -I tools/gen.py <Infra repo 路徑>"""
-import hashlib, json, re, shutil, sys, pathlib
+import hashlib, html, json, re, shutil, sys, pathlib
 
 SRC = pathlib.Path(sys.argv[1])
 OUT = pathlib.Path(__file__).resolve().parent.parent / "docs"
@@ -89,9 +89,23 @@ def render_desc(lines):
         flush()
         d = raw.strip()
         m = re.match(r"^步驟(\d+)：(.*)$", d)
-        out.append(f"{m.group(1)}. {md_inline(m.group(2))}" if m else "\n" + md_inline(d) + "\n")
+        out.append(f"{m.group(1)}. {ui_step(m.group(2))}" if m else "\n" + md_inline(d) + "\n")
     flush()
     return "\n".join(out) + "\n"
+
+# 不是實際值、而是說明要填什麼的英文字（例如 Docker Hub 的 token），不標
+UI_PLACEHOLDERS = {"Docker Hub token"}
+
+def ui_step(s):
+    """網頁操作步驟：要輸入或選擇的實際值以粗體加底線標出。
+    值是「輸入／選／保持」（不含「勾選」）後面到全形括號或逗號為止的文字；含中文的是說明（例如「admin 密碼」），不標。
+    符號一律轉成 HTML 字元參照，正規表示式裡的 { } * 等字元原樣顯示，不會被當成 Markdown 語法"""
+    m = re.match(r"^(.*?(?:輸入|(?<!勾)選|保持) )([^（，]+?)(\s*(?:[（，].*)?)$", s)
+    if not m or re.search(r"[\u4e00-\u9fff]", m.group(2)) or m.group(2) in UI_PLACEHOLDERS:
+        return md_inline(s)
+    # 先遮蔽內部名稱再編碼：編碼後的「192&#46;168」不會再被 clean() 比對到
+    lit = "".join(c if c.isalnum() or c == " " else f"&#{ord(c)};" for c in clean(m.group(2)))
+    return md_inline(m.group(1)) + f"<u><strong>{lit}</strong></u>" + md_inline(m.group(3))
 
 def md_inline(s):
     """參數說明：`反引號` 內保留原樣（行內程式碼），其餘依 MDX 規則跳脫"""
@@ -217,7 +231,8 @@ def main():
     for r in verify_rows:
         vt.append("| " + " | ".join(md_escape(x).replace("|", "\\|") for x in r) + " |")
     (OUT / "verification.md").write_text(clean("\n".join(vt)) + "\n", encoding="utf-8")
-    bad = [str(p) for p in OUT.rglob("*.md*") if LEAK.search(p.read_text(encoding="utf-8"))]
+    # 以解碼 HTML 字元參照後的內容檢查，編碼過的內部名稱也抓得到
+    bad = [str(p) for p in OUT.rglob("*.md*") if LEAK.search(html.unescape(p.read_text(encoding="utf-8")))]
     if bad:
         sys.exit("LEAK: internal identifiers remain in " + ", ".join(bad))
     fill_sop_chapters(OUT)

@@ -20,7 +20,7 @@ sidebar_position: 10
 
 本章以 Classic UI 操作：Nexus 3.99 登入後預設的新版介面（Nexus One UI）仍是預覽版，表單欄位不同。
 
-1. Username 輸入 admin
+1. Username 輸入 <u><strong>admin</strong></u>
 2. Password 輸入 admin 密碼（第 7 章設定）
 3. 按 Log in
 4. 第一次登入會出現設定精靈（Let's Get You Set Up），按 Get Started；之後登入不會再出現，直接跳到步驟8
@@ -54,11 +54,11 @@ sidebar_position: 10
 
 1. 左側選單 Repository 底下點 Cleanup Policies
 2. 按 Create Cleanup Policy
-3. Name 輸入 docker-90d-unused
-4. Format 選 docker
-5. Description 輸入 docker components not downloaded for 90 days
+3. Name 輸入 <u><strong>docker&#45;90d&#45;unused</strong></u>
+4. Format 選 <u><strong>docker</strong></u>
+5. Description 輸入 <u><strong>docker components not downloaded for 90 days</strong></u>
 6. 勾選 Component Usage
-7. Component Usage 天數輸入 90
+7. Component Usage 天數輸入 <u><strong>90</strong></u>
 8. 按 Save
 
 ![進入清除政策](./img/nexus-10-2-a-nav.png)
@@ -79,24 +79,24 @@ connector 開在 8082（只在 Pod 內，由 nginx 的 dockerhub.nexus.example.i
 
 1. 左側選單 Repository 底下點 Repositories
 2. 按 Create repository
-3. 選 docker (proxy)
-4. Name 輸入 dockerhub-proxy
+3. 選 <u><strong>docker &#40;proxy&#41;</strong></u>
+4. Name 輸入 <u><strong>dockerhub&#45;proxy</strong></u>
 5. Online 保持勾選
-6. Repository Connectors 選 Other Connectors
+6. Repository Connectors 選 <u><strong>Other Connectors</strong></u>
 7. 勾選 HTTP
-8. HTTP 埠號輸入 8082
+8. HTTP 埠號輸入 <u><strong>8082</strong></u>
 9. Allow Anonymous Docker Pulls 保持不勾選（強制帳密驗證）
 10. Enable Docker V1 API 保持不勾選
-11. Remote storage 輸入 `https://registry-1.docker.io`
-12. Docker Index 選 Use Docker Hub
+11. Remote storage 輸入 <u><strong>https&#58;&#47;&#47;registry&#45;1&#46;docker&#46;io</strong></u>
+12. Docker Index 選 <u><strong>Use Docker Hub</strong></u>
 13. Auto blocking enabled 保持勾選
-14. Maximum component age 輸入 1440
-15. Maximum metadata age 保持 1440
-16. Blob store 保持 default
+14. Maximum component age 輸入 <u><strong>1440</strong></u>
+15. Maximum metadata age 保持 <u><strong>1440</strong></u>
+16. Blob store 保持 <u><strong>default</strong></u>
 17. Cleanup Policies 的 Available 清單點 docker-90d-unused
 18. 按 > 移到 Applied
 19. HTTP 區塊勾選 Authentication
-20. Authentication type 保持 Username
+20. Authentication type 保持 <u><strong>Username</strong></u>
 21. Username 輸入 Docker Hub 帳號
 22. Password 輸入 Docker Hub token（Nexus 以第 5 章的自訂金鑰加密保存，之後不會再顯示）
 23. 按 Create repository
@@ -132,12 +132,12 @@ connector 開在 8082（只在 Pod 內，由 nginx 的 dockerhub.nexus.example.i
 
 1. 左側選單 Security 底下點 Roles
 2. 按 Create Role
-3. Type 選 Nexus role
-4. Role ID 輸入 harbor-pull-role
-5. Role Name 輸入 harbor-pull-role
-6. Role Description 輸入 read dockerhub-proxy only
+3. Type 選 <u><strong>Nexus role</strong></u>
+4. Role ID 輸入 <u><strong>harbor&#45;pull&#45;role</strong></u>
+5. Role Name 輸入 <u><strong>harbor&#45;pull&#45;role</strong></u>
+6. Role Description 輸入 <u><strong>read dockerhub&#45;proxy only</strong></u>
 7. 按 Modify Applied Privileges
-8. Filter 輸入 nx-repository-view-docker-dockerhub-proxy（只列出這個儲存庫的使用權限）
+8. Filter 輸入 <u><strong>nx&#45;repository&#45;view&#45;docker&#45;dockerhub&#45;proxy</strong></u>（只列出這個儲存庫的使用權限）
 9. 勾選 nx-repository-view-docker-dockerhub-proxy-read
 10. 勾選 nx-repository-view-docker-dockerhub-proxy-browse
 11. 按 Confirm
@@ -166,13 +166,13 @@ connector 開在 8082（只在 Pod 內，由 nginx 的 dockerhub.nexus.example.i
 
 1. 左側選單 Security 底下點 Users
 2. 按 Create local user
-3. ID 輸入 harbor-pull
-4. First name 輸入 Harbor
-5. Last name 輸入 Pull
-6. Email 輸入 harbor-pull@example.internal
+3. ID 輸入 <u><strong>harbor&#45;pull</strong></u>
+4. First name 輸入 <u><strong>Harbor</strong></u>
+5. Last name 輸入 <u><strong>Pull</strong></u>
+6. Email 輸入 <u><strong>harbor&#45;pull&#64;example&#46;internal</strong></u>
 7. Password 輸入自訂的強密碼（建議 24 字元以上亂數）
 8. Confirm password 再輸入一次
-9. Status 選 Active
+9. Status 選 <u><strong>Active</strong></u>
 10. Roles 的 Available 清單點 harbor-pull-role
 11. 按 > 移到 Granted
 12. 按 Create local user

@@ -42,7 +42,7 @@ docker exec harbor-core curl -sS -o /dev/null -w \
 
 用瀏覽器開啟 `https://harbor.example.internal`。
 
-1. Username 輸入 admin
+1. Username 輸入 <u><strong>admin</strong></u>
 2. Password 輸入 admin 密碼（第 5 章產生，存在 /etc/harbor/secrets/admin-password）
 3. 按 LOG IN
 
@@ -57,11 +57,11 @@ Endpoint「nexus-dockerhub」：類型 Docker Registry，網址為 Nexus 的 Doc
 
 1. 左側選單 Administration 底下點 Registries
 2. 按 NEW ENDPOINT
-3. Provider 選 Docker Registry
-4. Name 輸入 nexus-dockerhub
-5. Description 輸入 Docker Hub via Nexus (10.0.0.72)
-6. Endpoint URL 輸入 `https://dockerhub.nexus.example.internal`
-7. Access ID 輸入 harbor-pull
+3. Provider 選 <u><strong>Docker Registry</strong></u>
+4. Name 輸入 <u><strong>nexus&#45;dockerhub</strong></u>
+5. Description 輸入 <u><strong>Docker Hub via Nexus &#40;10&#46;0&#46;0&#46;72&#41;</strong></u>
+6. Endpoint URL 輸入 <u><strong>https&#58;&#47;&#47;dockerhub&#46;nexus&#46;example&#46;internal</strong></u>
+7. Access ID 輸入 <u><strong>harbor&#45;pull</strong></u>
 8. Access Secret 輸入 harbor-pull 的密碼（Nexus 第 10 章第 5 步設定，存在 Nexus 主機的 podman secret nexus-harbor-pull）
 9. Verify Remote Cert 保持勾選（Harbor 已信任內部 Root CA）
 10. 按 TEST CONNECTION，畫面出現 Connection tested successfully
@@ -82,12 +82,12 @@ Endpoint「nexus-dockerhub」：類型 Docker Registry，網址為 Nexus 的 Doc
 
 1. 左側選單點 Projects
 2. 按 NEW PROJECT
-3. Project Name 輸入 dockerhub
+3. Project Name 輸入 <u><strong>dockerhub</strong></u>
 4. Access Level 的 Public 保持不勾選
-5. Project quota limits 輸入 30
-6. 容量單位選 GiB
+5. Project quota limits 輸入 <u><strong>30</strong></u>
+6. 容量單位選 <u><strong>GiB</strong></u>
 7. 開啟 Proxy Cache
-8. Endpoint 選 nexus-dockerhub
+8. Endpoint 選 <u><strong>nexus&#45;dockerhub</strong></u>
 9. 按 OK
 
 ![進入專案列表](./img/harbor-09-5-a-nav.png)
@@ -128,15 +128,15 @@ Harbor 建立 proxy cache 專案時會自動產生一條規則（保留 7 天內
 2. 點 Policy 分頁
 3. 規則左側按 ACTION
 4. 按 Edit
-5. For the repositories 保持 matching **
-6. By artifact count or number of days 選 retain the artifacts pulled within the last # days
-7. 天數輸入 14
-8. Tags 保持 matching **
+5. For the repositories 保持 <u><strong>matching &#42;&#42;</strong></u>
+6. By artifact count or number of days 選 <u><strong>retain the artifacts pulled within the last &#35; days</strong></u>
+7. 天數輸入 <u><strong>14</strong></u>
+8. Tags 保持 <u><strong>matching &#42;&#42;</strong></u>
 9. 勾選 untagged artifacts
 10. 按 SAVE
 11. Schedule 旁按 EDIT
-12. 排程選 Custom
-13. Cron 輸入 0 0 3 * * *
+12. 排程選 <u><strong>Custom</strong></u>
+13. Cron 輸入 <u><strong>0 0 3 &#42; &#42; &#42;</strong></u>
 14. 按 SAVE
 15. 確認視窗（提醒保留政策刪除的映像檔無法復原）按 OK
 
@@ -179,8 +179,8 @@ Harbor 建立 proxy cache 專案時會自動產生一條規則（保留 7 天內
 1. 左側選單 Administration 底下點 Clean Up
 2. Allow garbage collection on untagged artifacts 保持關閉
 3. Schedule 旁按 EDIT
-4. 排程選 Custom
-5. Cron 輸入 0 0 4 * * 0
+4. 排程選 <u><strong>Custom</strong></u>
+5. Cron 輸入 <u><strong>0 0 4 &#42; &#42; 0</strong></u>
 6. 按 SAVE
 
 ![GC 不刪除沒有 tag 的映像檔](./img/harbor-09-8-a-gc.png)
