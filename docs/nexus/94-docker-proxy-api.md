@@ -41,7 +41,7 @@ podman secret inspect --showsecret --format '{{.SecretData}}' nexus-dockerhub \
 - `A()`：API 呼叫函式；`curl -K <(...)` 從 process substitution 讀入 `user = "admin:<密碼>"` 設定，密碼取自 podman secret「nexus-admin」，不出現在指令列或畫面
 - `awk '/^  (username|token): /{print $1, "length=" length($2)}'`：只確認 secret 存在與欄位長度，不顯示內容
 
-## 2. 建立 Docker 專用的清除政策，刪除長期沒有被下載的映像檔
+## 2. 建立 Docker 專用的清除政策，刪除長期沒有被下載的 image
 
 ```bash
 A -o /dev/null -H 'Content-Type: application/json' -X POST \
@@ -54,7 +54,7 @@ A -o /dev/null -H 'Content-Type: application/json' -X POST \
 - `/service/rest/internal/cleanup-policies`：Nexus 內部管理 API，公開 API 尚未提供
 - `-o /dev/null`：不顯示回應內容，只印 HTTP 狀態碼
 
-## 3. 建立 Docker Hub proxy 儲存庫，讓 Harbor 經由 Nexus 拉取 Docker Hub 映像檔
+## 3. 建立 Docker Hub proxy 儲存庫，讓 Harbor 經由 Nexus 拉取 Docker Hub image
 
 ```bash
 {

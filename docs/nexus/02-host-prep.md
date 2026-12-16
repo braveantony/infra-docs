@@ -12,7 +12,7 @@ sidebar_position: 2
 本頁的主機名稱、IP，以及含內部名稱的檔名（例如 `example.internal`、`10.0.0.x`、`internal-root-ca.crt`）都是替換過的範例值。照做時請換成你環境的實際值，並在「執行位置」指定的主機上執行。
 :::
 
-## 1. 允許 rootless 容器發佈主機的 443 埠
+## 1. 允許 rootless container 發佈主機的 443 埠
 
 ```bash
 printf '# Nexus 對外 HTTPS 使用 443，rootless 容器需要此設定\nnet.ipv4.ip_unprivileged_port_start = 443\n' \
@@ -29,7 +29,7 @@ sysctl net.ipv4.ip_unprivileged_port_start
 ## 2. 防火牆開放 HTTPS，讓外部連得到 Nexus
 
 
-rootless 容器的埠一樣會經過 firewalld INPUT 規則，所以必須開放
+rootless container 的埠一樣會經過 firewalld INPUT 規則，所以必須開放
 
 
 ```bash

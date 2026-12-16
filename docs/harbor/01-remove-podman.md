@@ -19,7 +19,7 @@ podman system reset --force
 sudo -u ops podman system reset --force
 ```
 
-- `podman system reset`：刪除所有容器、映像檔與 volume
+- `podman system reset`：刪除所有 container、image 與 volume
 - `--force`：不詢問確認
 - `sudo -u ops`：以 ops 身分執行，清除該帳號的 rootless 儲存
 

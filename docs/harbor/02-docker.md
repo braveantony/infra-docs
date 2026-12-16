@@ -29,9 +29,9 @@ dnf -y install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker
 ```
 
 - `docker-ce`、`docker-ce-cli`：Docker Engine 與 CLI
-- `containerd.io`：容器執行期
-- `docker-buildx-plugin`：映像檔建置外掛
-- `docker-compose-plugin`：`docker compose` 指令，Harbor 以它管理容器
+- `containerd.io`：container 執行期
+- `docker-buildx-plugin`：image 建置外掛
+- `docker-compose-plugin`：`docker compose` 指令，Harbor 以它管理 container
 
 ## 3. 啟動 Docker 並設定開機自動啟動
 

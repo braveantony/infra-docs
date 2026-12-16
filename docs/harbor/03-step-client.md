@@ -35,15 +35,15 @@ install -d -m 0750 -o step-renewer -g step-renewer /etc/step /etc/harbor/pki
 - `-d`：建立目錄
 - `-m 0750 -o step-renewer -g step-renewer`：擁有者為 step-renewer，其他人不可讀
 
-## 3. 下載 step-cli 工具映像檔
+## 3. 下載 step-cli 工具 image
 
 ```bash
 docker pull docker.io/smallstep/step-cli:0.31.0
 ```
 
-- `docker.io/smallstep/step-cli:0.31.0`：固定版本的映像檔
+- `docker.io/smallstep/step-cli:0.31.0`：固定版本的 image
 
-## 4. 建立在容器中以最小權限執行 step-cli 的包裝指令
+## 4. 建立在 container 中以最小權限執行 step-cli 的包裝指令
 
 ```bash
 cat > /usr/local/sbin/step <<'SH'
@@ -54,14 +54,14 @@ chmod 0755 /usr/local/sbin/step
 ```
 
 - `/usr/local/sbin/step`：包裝指令的路徑，之後直接執行 `step ...` 即可
-- `--rm`：執行完就刪除容器
+- `--rm`：執行完就刪除 container
 - `--user "$(id -u step-renewer):$(id -g step-renewer)"`：以 step-renewer 身分執行
 - `--read-only`：唯讀根檔案系統
 - `--cap-drop ALL`：移除所有 capabilities
 - `--security-opt no-new-privileges`：禁止提權
 - `--tmpfs /tmp`：根檔案系統唯讀，提供可寫的暫存目錄
 - `-v /etc/step:/home/step -v /etc/harbor/pki:/pki`：掛載 step 設定目錄與 Harbor 憑證目錄
-- `"$@"`：把參數原樣傳給容器內的 step
+- `"$@"`：把參數原樣傳給 container 內的 step
 
 ## 5. 取得 Root CA 指紋，用來安全地 bootstrap
 
@@ -75,7 +75,7 @@ echo "Root CA fingerprint: $FP"
 - `sudo -u ops ssh -n 10.0.0.3`：以 ops 經 SSH 連到 CA 主機；`-n` 不讀取 stdin
 - `sudo -iu stepca bash -c "..."`：在 CA 主機切換成 stepca 帳號執行
 - `XDG_RUNTIME_DIR=/run/user/\$(id -u)`：rootless podman 需要的環境變數；`\$` 讓 `id -u` 在 CA 主機上展開
-- `podman exec stepca-step-ca step certificate fingerprint ...`：在 CA 容器內計算 Root CA 指紋
+- `podman exec stepca-step-ca step certificate fingerprint ...`：在 CA container 內計算 Root CA 指紋
 - `tail -1`：只取最後一行（指紋）
 
 ## 6. 下載並驗證 Root CA，建立 step 連線 CA 的設定

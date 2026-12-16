@@ -12,7 +12,7 @@ sidebar_position: 5
 本頁的主機名稱、IP，以及含內部名稱的檔名（例如 `example.internal`、`10.0.0.x`、`internal-root-ca.crt`）都是替換過的範例值。照做時請換成你環境的實際值，並在「執行位置」指定的主機上執行。
 :::
 
-## 1. 準備 podman 執行環境，並下載 Nexus 與 nginx 映像檔
+## 1. 準備 podman 執行環境，並下載 Nexus 與 nginx image
 
 ```bash
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
@@ -21,9 +21,9 @@ podman pull docker.io/nginxinc/nginx-unprivileged:1.31.2-alpine
 ```
 
 - `export XDG_RUNTIME_DIR=/run/user/$(id -u)`：systemd user 環境變數
-- `docker.io/sonatype/nexus3:3.99.2`、`docker.io/nginxinc/nginx-unprivileged:1.31.2-alpine`：固定版本的映像檔；nginx-unprivileged 以非 root 執行
+- `docker.io/sonatype/nexus3:3.99.2`、`docker.io/nginxinc/nginx-unprivileged:1.31.2-alpine`：固定版本的 image；nginx-unprivileged 以非 root 執行
 
-## 2. 讓容器 log 存成檔案並限制大小
+## 2. 讓 container log 存成檔案並限制大小
 
 
 nexus 是系統帳號，journald 不會替它分出可自行讀取的日誌
@@ -37,11 +37,11 @@ cat ~/.config/containers/containers.conf
 ```
 
 - `mkdir -p ~/.config/containers/systemd`：建立之後存放 ConfigMap 與 Quadlet 單元的目錄
-- `log_driver = "k8s-file"`：容器 log 改存檔案
-- `log_size_max = 10485760`：單一容器的 log 上限 10 MiB
+- `log_driver = "k8s-file"`：container log 改存檔案
+- `log_size_max = 10485760`：單一 container 的 log 上限 10 MiB
 - `~/.config/containers/containers.conf`：nexus 帳號自己的 podman 設定檔
 
-## 3. 建立 Nexus 資料 volume，讓容器內的 Nexus 可以寫入
+## 3. 建立 Nexus 資料 volume，讓 container 內的 Nexus 可以寫入
 
 ```bash
 podman volume exists nexus-data || podman volume create nexus-data
@@ -52,7 +52,7 @@ podman unshare ls -ln "$D" "$D/etc"
 
 - `podman volume exists nexus-data ||`：已存在就略過
 - `mkdir -p $D/etc/logback`：預先建好會掛載設定檔的 etc/logback 目錄，避免由 root 建立後 Nexus 寫不進去
-- `chown 200:200 $D $D/etc $D/etc/logback`：擁有者改成容器內的 nexus 使用者（UID 200）
+- `chown 200:200 $D $D/etc $D/etc/logback`：擁有者改成 container 內的 nexus 使用者（UID 200）
 - `podman unshare sh -c`：在 user namespace 內執行，UID 200 才會對應到正確的主機 subuid
 
 ## 4. 產生 Nexus 專屬的 secret 加密金鑰，取代每套 Nexus 都相同的公開預設金鑰
@@ -102,7 +102,7 @@ grep -c '<maxHistory>90<' ~/.config/containers/systemd/nexus-config.yaml || true
 - `name: nexus-config`：ConfigMap 名稱，內含 nexus.properties 與 logback.xml
 - `application-host=127.0.0.1`、`application-port=8081`：Nexus 只聽本機 127.0.0.1:8081，對外由 nginx 負責
 - `nexus.secrets.file=/nexus-secrets/nexus-secrets.json`：金鑰檔路徑；ConfigMap 只放路徑，不放金鑰
-- `podman run --rm --entrypoint cat ... /opt/sonatype/nexus/etc/logback/logback.xml`：從映像檔取出原本的 logback.xml
+- `podman run --rm --entrypoint cat ... /opt/sonatype/nexus/etc/logback/logback.xml`：從 image 取出原本的 logback.xml
 - `sed 's#<maxHistory>90</maxHistory>#<maxHistory>30</maxHistory>#'`：只把 log 保留天數 maxHistory 由 90 改為 30
 - `sed 's/^/    /'`：每行縮排 4 格，放進 YAML 的區塊字串
 - `> ~/.config/containers/systemd/nexus-config.yaml`：輸出的 ConfigMap 檔
@@ -137,7 +137,7 @@ YAML
 - `name: nexus-nginx-main`：ConfigMap 名稱，內含 nginx.conf
 - `worker_processes 1`：只開一個 worker 行程
 - `pid /run/nginx/nginx.pid`：pid 檔位置
-- `error_log /dev/stderr`、`access_log /dev/stdout`：log 輸出到容器的標準輸出，由 podman 收集
+- `error_log /dev/stderr`、`access_log /dev/stdout`：log 輸出到 container 的標準輸出，由 podman 收集
 - `*_temp_path /tmp/...`：暫存路徑都放在 /tmp
 - `include /etc/nginx-site/*.conf`：引用另一個唯讀 volume 內的站台設定
 
@@ -192,7 +192,7 @@ YAML
 ```
 
 - `name: nexus-nginx-site`：ConfigMap 名稱，內含 site.conf
-- `listen 8443 ssl`、`http2 on`：容器內聽 8443，啟用 TLS 與 HTTP/2
+- `listen 8443 ssl`、`http2 on`：container 內聽 8443，啟用 TLS 與 HTTP/2
 - `ssl_certificate /tls/snexus.crt`、`ssl_certificate_key /tls/snexus.key`：TLS 憑證與私鑰路徑（第 4 章申請）
 - `ssl_protocols TLSv1.2 TLSv1.3`：只允許 TLS 1.2 與 1.3
 - `server_name nexus.example.internal`：主站台；`client_max_body_size 1g` 上傳大小上限，`proxy_pass http://127.0.0.1:8081` 反向代理到 Nexus

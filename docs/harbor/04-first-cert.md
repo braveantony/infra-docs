@@ -38,7 +38,7 @@ sudo -u ops ssh -n 10.0.0.3 \
 ```
 
 - `ca certificate harbor.example.internal`：申請主體為 harbor.example.internal 的憑證，預設效期 720h
-- `/pki/harbor.crt /pki/harbor.key`：容器內路徑，對應主機的 /etc/harbor/pki/harbor.crt 與 harbor.key
+- `/pki/harbor.crt /pki/harbor.key`：container 內路徑，對應主機的 /etc/harbor/pki/harbor.crt 與 harbor.key
 - `--token "$(cat /etc/harbor/pki/bootstrap.token)"`：用上一步的一次性 token 證明身分
 - `--force`：檔案已存在時直接覆寫
 

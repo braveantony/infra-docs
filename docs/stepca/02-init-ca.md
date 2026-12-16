@@ -20,7 +20,7 @@ export XDG_RUNTIME_DIR=/run/user/$(id -u)
 
 - `XDG_RUNTIME_DIR=/run/user/$(id -u)`：sudo -iu 切換帳號時不會自動帶入，podman 需要它
 
-## 2. 下載官方 step-ca 映像檔
+## 2. 下載官方 step-ca image
 
 ```bash
 podman pull docker.io/smallstep/step-ca:0.30.2
@@ -41,7 +41,7 @@ done
 - `stepca-db`：CA 資料庫
 - `podman volume exists $v ||`：已存在就略過
 
-## 4. 讓容器內的 step 使用者擁有這三個 volume
+## 4. 讓 container 內的 step 使用者擁有這三個 volume
 
 ```bash
 for v in stepca-init stepca-certs stepca-db; do
@@ -49,8 +49,8 @@ for v in stepca-init stepca-certs stepca-db; do
 done
 ```
 
-- `podman unshare`：在 rootless podman 的 user namespace 內執行，chown 的 UID 是容器內看到的 UID
-- `1000:1000`：容器內 step 使用者的 UID/GID
+- `podman unshare`：在 rootless podman 的 user namespace 內執行，chown 的 UID 是 container 內看到的 UID
+- `1000:1000`：container 內 step 使用者的 UID/GID
 - `podman volume inspect $v --format '{{.Mountpoint}}'`：取得 volume 在主機上的路徑
 
 ## 5. 產生 CA 私鑰密碼與 provisioner 密碼，密碼不出現在畫面上
@@ -63,13 +63,13 @@ podman run --rm --read-only --cap-drop=ALL \
   sh -c 'umask 077; head -c 32 /dev/urandom | base64 > /home/step/password; head -c 32 /dev/urandom | base64 > /home/step/provisioner-password'
 ```
 
-- `--rm`：執行完刪除容器
-- `--read-only`：容器根檔案系統唯讀
+- `--rm`：執行完刪除 container
+- `--read-only`：container 根檔案系統唯讀
 - `--cap-drop=ALL`：移除所有 Linux capabilities
 - `--security-opt=no-new-privileges`：禁止提權
-- `-v stepca-init:/home/step`：暫存 volume 掛在容器內 step 的家目錄，產生的檔案寫進 volume
+- `-v stepca-init:/home/step`：暫存 volume 掛在 container 內 step 的家目錄，產生的檔案寫進 volume
 - `umask 077`：新檔只有擁有者可讀寫
-- `head -c 32 /dev/urandom | base64`：在容器內取 32 bytes 亂數轉成 base64 當密碼，直接寫檔
+- `head -c 32 /dev/urandom | base64`：在 container 內取 32 bytes 亂數轉成 base64 當密碼，直接寫檔
 - `/home/step/password`：CA 私鑰密碼
 - `/home/step/provisioner-password`：provisioner 密碼
 
@@ -100,7 +100,7 @@ podman run --rm --read-only --cap-drop=ALL \
 - `--password-file /home/step/password`：加密 Root 與 Intermediate 私鑰的密碼
 - `--provisioner-password-file /home/step/provisioner-password`：加密 provisioner 私鑰的密碼
 
-## 7. 設定憑證效期，並讓 CA 容器內的 step 指令能連回本機
+## 7. 設定憑證效期，並讓 CA container 內的 step 指令能連回本機
 
 ```bash
 INIT=$(podman volume inspect stepca-init --format '{{.Mountpoint}}')
@@ -109,12 +109,12 @@ podman unshare sh -c \
 ```
 
 - `INIT`：暫存 volume 在主機上的路徑，後續步驟沿用
-- `.dnsNames += ["127.0.0.1"]`：CA 自身憑證加上 127.0.0.1，讓 CA 容器內的 step 指令能連回本機
+- `.dnsNames += ["127.0.0.1"]`：CA 自身憑證加上 127.0.0.1，讓 CA container 內的 step 指令能連回本機
 - `minTLSCertDuration: "5m"`：憑證效期最短 5 分鐘
 - `defaultTLSCertDuration: "720h"`、`maxTLSCertDuration: "720h"`：預設與上限都是 720h（30 天）
 - `allowRenewalAfterExpiry: true`：憑證過期後仍允許續簽
 - `> ca.json.new && mv`：先寫新檔再取代原檔
-- `chown 1000:1000`：取代後的檔案擁有者改回容器內的 step 使用者
+- `chown 1000:1000`：取代後的檔案擁有者改回 container 內的 step 使用者
 
 ## 8. 把公開的 Root 與 Intermediate 憑證放到正式的憑證 volume
 
@@ -166,7 +166,7 @@ podman secret exists stepca-root-key \
   | podman kube play -
 ```
 
-- `stepca-root-key`：secret 名稱，只保存、不掛進容器
+- `stepca-root-key`：secret 名稱，只保存、不掛進 container
 - `root_ca_key`：Root 私鑰
 
 ## 12. 清除暫存 volume 裡的私鑰與密碼，再移除暫存 volume

@@ -18,7 +18,7 @@ sidebar_position: 4
 - [ ] `stepca.service` 為 `active (running)`，重開機後仍會自動啟動
 - [ ] `https://ca.example.internal:9000/health` 回傳 `ok`
 - [ ] 已記下 Root CA 指紋，並發給 Harbor 與 Nexus 的建置者
-- [ ] 容器為非 root、唯讀根檔案系統、沒有任何 capabilities
+- [ ] container 為非 root、唯讀根檔案系統、沒有任何 capabilities
 - [ ] 已完成備份（附錄 C），而且備份檔權限為 0600
 
 ### 回復時機
@@ -37,8 +37,8 @@ sidebar_position: 4
 - [ ] Trivy 設為 `skip_update`、`skip_java_db_update`、`offline_scan`
 
 ### 建置後
-- [ ] Harbor 容器連 Docker Hub 與其他主機都逾時（curl exit 28），只有 Nexus 的 443 可以連
-- [ ] 對照組：一般容器可以上網，證明是規則擋住，不是網路本身斷線
+- [ ] Harbor container 連 Docker Hub 與其他主機都逾時（curl exit 28），只有 Nexus 的 443 可以連
+- [ ] 對照組：一般 container 可以上網，證明是規則擋住，不是網路本身斷線
 - [ ] Trivy 可以掃描並產生 SBOM（SPDX）
 - [ ] 手動續簽後，用戶端看到新的憑證序號，nginx 沒有重啟
 - [ ] 9090 metrics 只有內網可以存取

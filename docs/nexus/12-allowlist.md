@@ -1,9 +1,9 @@
 ---
-title: "第 12 章 限制可拉取的 Docker Hub 映像檔"
+title: "第 12 章 限制可拉取的 Docker Hub image"
 sidebar_position: 12
 ---
 
-# 第 12 章　限制可拉取的 Docker Hub 映像檔
+# 第 12 章　限制可拉取的 Docker Hub image
 
 :::info 執行位置
 主機 `10.0.0.72`，身分 `nexus`。本章以網頁操作。編號步驟對應截圖上的紅框「步驟N」；截圖來自驗證時以無頭瀏覽器實際照本章步驟點選建立的錄影存證（`ui-shots/nexus-12-gui.js`），最後一步的指令與錄影執行的指令檔相同（`nexus/steps/12-allowlist.sh`）。
@@ -45,13 +45,13 @@ sidebar_position: 12
 
 *畫面：進入管理介面*
 
-## 2. 建立白名單，列出 Client 可以拉取的 Docker Hub 映像檔
+## 2. 建立白名單，列出 Client 可以拉取的 Docker Hub image
 
 
 規則 dockerhub-allowlist 使用 Allow 模式：路徑符合任一個 Matcher 才能經 dockerhub-proxy 下載，其他一律拒絕。
 
 
-Matcher 是正規表示式，比對 Harbor 向 Nexus 要求的路徑 /v2/&lt;映像檔>/...：
+Matcher 是正規表示式，比對 Harbor 向 Nexus 要求的路徑 /v2/&lt;image>/...：
 
 
 - `^/v2/$`：Harbor 檢查連線用
@@ -66,7 +66,7 @@ Matcher 是正規表示式，比對 Harbor 向 Nexus 要求的路徑 /v2/&lt;映
 - `^/v2/redhat/ubi10/manifests/(10\.3|sha256:[0-9a-f]{64})$`：redhat/ubi10 只允許 tag 10.3；`sha256:` 是拉取時依 digest 取得各平台的 manifest
 
 
-- `^/v2/redhat/ubi10/blobs/sha256:[0-9a-f]{64}$`：redhat/ubi10 的映像檔層
+- `^/v2/redhat/ubi10/blobs/sha256:[0-9a-f]{64}$`：redhat/ubi10 的 image 層
 
 1. 左側選單 Repository 底下點 Routing Rules
 2. 按 Create Routing Rule
@@ -106,7 +106,7 @@ Docker Hub token 不用重新輸入，儲存時保持不變。
 
 *畫面：dockerhub-proxy 套用白名單*
 
-## 4. 驗證白名單：允許的映像檔拿得到，其他的一律拒絕
+## 4. 驗證白名單：允許的 image 拿得到，其他的一律拒絕
 
 ```bash
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
@@ -131,6 +131,6 @@ echo "$R"
   && echo "PASS: allowlist lets alpine, busybox and ubi10:10.3 through and blocks the rest"
 ```
 
-- `M <映像檔> <tag>`：以 Harbor 使用的 harbor-pull 帳號查詢 manifest，只看 HTTP 狀態碼
+- `M <image> <tag>`：以 Harbor 使用的 harbor-pull 帳號查詢 manifest，只看 HTTP 狀態碼
 - 200：白名單允許；403：被白名單擋下，經 Harbor 拉取時 Client 看到的是 not found
-- `redhat/ubi10:latest` 與 `10.2` 是對照組：同一個映像檔，tag 不在白名單就拿不到
+- `redhat/ubi10:latest` 與 `10.2` 是對照組：同一個 image，tag 不在白名單就拿不到

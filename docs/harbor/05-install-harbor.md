@@ -186,7 +186,7 @@ YAML
 ## 12. 設定防火牆，限制 metrics 來源並讓 Harbor 網路無法上網
 
 
-在安裝前先設好：Docker 發布的埠與容器對外連線都不經過 firewalld zone 規則，要用 DOCKER-USER chain 控制。
+在安裝前先設好：Docker 發布的埠與 container 對外連線都不經過 firewalld zone 規則，要用 DOCKER-USER chain 控制。
 
 
 ```bash
@@ -215,7 +215,7 @@ firewall-cmd --direct --get-all-rules
 
 - `--with-trivy`：一併安裝 Trivy 弱點掃描
 
-## 14. 等待所有容器轉為 healthy
+## 14. 等待所有 container 轉為 healthy
 
 
 安裝後 nginx 與 jobservice 會因啟動順序短暫重啟。
@@ -230,9 +230,9 @@ docker compose ps --format 'table {{.Name}}\t{{.Status}}'
 ```
 
 - `seq 1 36` 與 `sleep 5`：每 5 秒檢查一次，最多等 3 分鐘
-- `grep -q -e Restarting -e starting`：還有容器在重啟或健康檢查啟動中就繼續等，否則 `break`
+- `grep -q -e Restarting -e starting`：還有 container 在重啟或健康檢查啟動中就繼續等，否則 `break`
 - `<<<"$(...)"`：把狀態清單當成 grep 的輸入，避免 `| grep -q` 提早結束造成 SIGPIPE
-- `--format 'table {{.Name}}\t{{.Status}}'`：列出各容器名稱與狀態
+- `--format 'table {{.Name}}\t{{.Status}}'`：列出各 container 名稱與狀態
 
 ![安裝完成後登入 Harbor](./img/harbor-05-14-projects.png)
 
@@ -247,4 +247,4 @@ docker port nginx
 ```
 
 - `harbor_harbor`：Harbor 網路，bridge 名稱應為 harbor0
-- `docker port nginx`：proxy 容器（nginx）應只發布 443 與 9090
+- `docker port nginx`：proxy container（nginx）應只發布 443 與 9090

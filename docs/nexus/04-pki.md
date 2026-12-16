@@ -12,7 +12,7 @@ sidebar_position: 4
 本頁的主機名稱、IP，以及含內部名稱的檔名（例如 `example.internal`、`10.0.0.x`、`internal-root-ca.crt`）都是替換過的範例值。照做時請換成你環境的實際值，並在「執行位置」指定的主機上執行。
 :::
 
-## 1. 準備 podman 執行環境，並下載 step-cli 工具映像檔
+## 1. 準備 podman 執行環境，並下載 step-cli 工具 image
 
 ```bash
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
@@ -20,9 +20,9 @@ podman pull docker.io/smallstep/step-cli:0.31.0
 ```
 
 - `export XDG_RUNTIME_DIR=/run/user/$(id -u)`：systemd user 環境變數，sudo -iu 切換帳號時不會自動帶入
-- `docker.io/smallstep/step-cli:0.31.0`：固定版本的映像檔
+- `docker.io/smallstep/step-cli:0.31.0`：固定版本的 image
 
-## 2. 建立存放 step 設定與 Nexus 憑證的 volume，讓容器內的 step 使用者可以寫入
+## 2. 建立存放 step 設定與 Nexus 憑證的 volume，讓 container 內的 step 使用者可以寫入
 
 ```bash
 for v in nexus-step nexus-tls; do podman volume exists $v || podman volume create $v; done
@@ -34,21 +34,21 @@ done
 - `nexus-step`：step 設定 volume，存放 Root CA 與 defaults.json
 - `nexus-tls`：憑證 volume，存放伺服器憑證與私鑰
 - `podman volume exists $v ||`：已存在就略過
-- `podman unshare chown 1000:1000`：在 rootless 的 user namespace 內，把 volume 根目錄的擁有者改成容器內的 step 使用者（UID 1000）
+- `podman unshare chown 1000:1000`：在 rootless 的 user namespace 內，把 volume 根目錄的擁有者改成 container 內的 step 使用者（UID 1000）
 - `podman volume inspect $v --format '{{.Mountpoint}}'`：取得 volume 在主機上的路徑
 
-## 3. 定義以最小權限執行 step-cli 容器的指令
+## 3. 定義以最小權限執行 step-cli container 的指令
 
 ```bash
 S="podman run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges -v nexus-step:/home/step -v nexus-tls:/tls docker.io/smallstep/step-cli:0.31.0 step"
 ```
 
-- `--rm`：執行完就刪除容器
+- `--rm`：執行完就刪除 container
 - `--read-only`：唯讀根檔案系統
 - `--cap-drop=ALL`：移除所有 capabilities
 - `--security-opt=no-new-privileges`：禁止提權
 - `-v nexus-step:/home/step -v nexus-tls:/tls`：掛載 step 設定與憑證 volume
-- `S=...`：之後的 `$S ...` 就是在這個容器內執行 `step ...`
+- `S=...`：之後的 `$S ...` 就是在這個 container 內執行 `step ...`
 
 ## 4. 下載並驗證 Root CA，建立 step 連線 CA 的設定
 
@@ -107,6 +107,6 @@ podman unshare openssl x509 \
   -ext subjectAltName -dates -serial -issuer
 ```
 
-- `podman unshare ls -ln`：容器視角的擁有者與權限，私鑰應為 0600、擁有者為 UID 1000
+- `podman unshare ls -ln`：container 視角的擁有者與權限，私鑰應為 0600、擁有者為 UID 1000
 - `ls -ln`：主機視角，擁有者為 UID 1000 對應的主機 subuid
 - `openssl x509 ... -subject -ext subjectAltName -dates -serial -issuer`：顯示主體、SAN、效期、序號與簽發者

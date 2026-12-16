@@ -26,7 +26,7 @@ id stepca >/dev/null 2>&1 \
 - `--shell /bin/bash`：登入 shell，切換帳號後可直接操作
 - 不給密碼與群組參數：不設密碼（帳號鎖定），不加入任何管理群組
 
-## 2. 配置 stepca 專用的 subuid/subgid 範圍，供 rootless podman 對應容器內的 UID/GID
+## 2. 配置 stepca 專用的 subuid/subgid 範圍，供 rootless podman 對應 container 內的 UID/GID
 
 ```bash
 grep -q '^stepca:' /etc/subuid \

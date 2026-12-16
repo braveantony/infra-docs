@@ -118,6 +118,17 @@ def md_inline(s):
 def md_escape(s):
     return s.replace("<", "&lt;").replace("{", "&#123;").replace("}", "&#125;")
 
+# container、image 保持英文原文。存證裡舊截圖的說明不能改，產生頁面時才換
+TERMS = [("映像檔", "image"), ("映像", "image"), ("容器", "container")]
+
+def keep_terms(s):
+    def word(ch):
+        return bool(ch) and (ch.isalnum() or "\u4e00" <= ch <= "\u9fff")
+    for a, b in TERMS:
+        s = re.sub(a, lambda m: (" " if word(m.string[m.start() - 1:m.start()]) else "") + b
+                   + (" " if word(m.string[m.end():m.end() + 1]) else ""), s)
+    return s
+
 def load_shots():
     """截圖清單：{(頁面, 步驟): [(檔案路徑, 說明)]}。同一個步驟取最新一次有拍到它的存證，
     例如 Nexus 第 10 章第 1–5 步來自實際照網頁點選的 nexus-10-gui 存證，其他步驟來自 capture 存證"""
@@ -127,7 +138,7 @@ def load_shots():
             continue
         latest = {}
         for m in json.loads(run.read_text(encoding="utf-8")):
-            latest.setdefault((m["doc"], str(m["step"])), []).append((run.parent / m["file"], m["caption"]))
+            latest.setdefault((m["doc"], str(m["step"])), []).append((run.parent / m["file"], keep_terms(m["caption"])))
         shots.update(latest)
     return shots
 

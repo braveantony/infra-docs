@@ -12,7 +12,7 @@ sidebar_position: 13
 本頁的主機名稱、IP，以及含內部名稱的檔名（例如 `example.internal`、`10.0.0.x`、`internal-root-ca.crt`）都是替換過的範例值。照做時請換成你環境的實際值，並在「執行位置」指定的主機上執行。
 :::
 
-## 1. 修改前先備份站台設定，並記下 nginx 容器的啟動時間
+## 1. 修改前先備份站台設定，並記下 nginx container 的啟動時間
 
 
 設定檢查通過才送 SIGHUP 重新載入，不重啟服務
@@ -26,7 +26,7 @@ cp -p nexus-nginx-site.yaml nexus-nginx-site.yaml.$(date +%Y%m%d%H%M%S)
 ```
 
 - `export XDG_RUNTIME_DIR=/run/user/$(id -u)`：systemd user 環境變數，podman 與 systemctl --user 需要
-- `T0=$(podman inspect nexus-nginx --format '{{.State.StartedAt}}')`：nginx 容器的啟動時間，第 7 步用來證明容器沒有重啟
+- `T0=$(podman inspect nexus-nginx --format '{{.State.StartedAt}}')`：nginx container 的啟動時間，第 7 步用來證明 container 沒有重啟
 - `cp -p nexus-nginx-site.yaml nexus-nginx-site.yaml.$(date +%Y%m%d%H%M%S)`：備份目前的 ConfigMap，檔名加上時間，保留權限與時間戳記
 
 ## 2. 取出目前的站台設定成為可編輯的檔案，並顯示目前生效的值
@@ -62,7 +62,7 @@ ngx_check() {
 - `--user 1000:1000 --read-only --cap-drop=ALL --security-opt=no-new-privileges`：與正式 nginx 相同的非 root、唯讀根檔案系統與最小權限
 - `--tmpfs /tmp --tmpfs /run/nginx`：根檔案系統唯讀，暫存與 pid 目錄改用 tmpfs
 - `-v nexus-nginx-main:/etc/nginx-main:ro -v nexus-site-check:/etc/nginx-site:ro -v nexus-tls:/tls:ro`：同一份主設定、候選站台設定與憑證，全部唯讀
-- `--entrypoint nginx ... -t -c /etc/nginx-main/nginx.conf`：用同一個 nginx 映像檔只做設定檢查，不啟動服務
+- `--entrypoint nginx ... -t -c /etc/nginx-main/nginx.conf`：用同一個 nginx image 只做設定檢查，不啟動服務
 
 ## 4. 對照組：證明寫錯的設定會在檢查階段被擋下，不會進到重新載入
 
@@ -110,11 +110,11 @@ podman logs --since 30s nexus-nginx 2>&1 | grep -E 'SIGHUP|reconfiguring|gracefu
 
 - `> nexus-nginx-site.yaml`：先更新 ConfigMap 檔，之後重建 pod 時才不會被舊內容蓋回
 - `podman unshare cp site.conf.edit ".../site.conf"`：再把新檔寫進執行中的 ConfigMap volume
-- `podman exec nexus-nginx nginx -t`：在執行中的容器內再檢查一次
+- `podman exec nexus-nginx nginx -t`：在執行中的 container 內再檢查一次
 - `podman kill --signal HUP nexus-nginx`：送 SIGHUP，nginx 重新載入設定
 - `podman logs --since 30s ... | grep -E 'SIGHUP|reconfiguring|gracefully'`：從最近 30 秒的 log 確認 nginx 收到訊號並重新載入
 
-## 7. 確認新設定生效、nginx 容器沒有重啟，HTTPS 連線正常
+## 7. 確認新設定生效、nginx container 沒有重啟，HTTPS 連線正常
 
 ```bash
 podman exec nexus-nginx nginx -T -c /etc/nginx-main/nginx.conf 2>/dev/null \
@@ -131,7 +131,7 @@ else
 fi
 ```
 
-- `T1`：重新讀取啟動時間，與 `T0` 相同代表容器沒有重啟
+- `T1`：重新讀取啟動時間，與 `T0` 相同代表 container 沒有重啟
 - `curl ... /service/rest/v1/status`：經 HTTPS 存取 Nexus 狀態 API
 - `[ "$T0" = "$T1" ] && grep -q 'client_max_body_size 2g'`：兩個條件都成立才 PASS，否則 FAIL 並中止
 

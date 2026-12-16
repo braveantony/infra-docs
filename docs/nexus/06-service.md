@@ -20,7 +20,7 @@ export XDG_RUNTIME_DIR=/run/user/$(id -u)
 
 - `export XDG_RUNTIME_DIR=/run/user/$(id -u)`：systemd user 環境變數，podman 與 systemctl --user 需要
 
-## 2. 撰寫 Pod YAML，定義 Nexus 服務的三個容器；啟動參數只寫在這裡
+## 2. 撰寫 Pod YAML，定義 Nexus 服務的三個 container；啟動參數只寫在這裡
 
 ```bash
 cat > ~/.config/containers/systemd/nexus.yaml <<'YAML'
@@ -114,10 +114,10 @@ spec:
 YAML
 ```
 
-- `containers`：nexus、nginx 與 step 續簽 sidecar 三個容器
-- `securityContext`：三個容器皆非 root（`runAsUser`/`runAsGroup`）、`readOnlyRootFilesystem: true` 唯讀根檔案系統、`capabilities.drop: ["ALL"]` 移除所有 capabilities、`allowPrivilegeEscalation: false` 禁止提權
-- `restartPolicy: Always`：容器結束時自動重新啟動
-- `shareProcessNamespace: true`：容器共用行程空間，step 續簽後才能用 pid 檔對 nginx 主程序送 SIGHUP
+- `containers`：nexus、nginx 與 step 續簽 sidecar 三個 container
+- `securityContext`：三個 container 皆非 root（`runAsUser`/`runAsGroup`）、`readOnlyRootFilesystem: true` 唯讀根檔案系統、`capabilities.drop: ["ALL"]` 移除所有 capabilities、`allowPrivilegeEscalation: false` 禁止提權
+- `restartPolicy: Always`：container 結束時自動重新啟動
+- `shareProcessNamespace: true`：container 共用行程空間，step 續簽後才能用 pid 檔對 nginx 主程序送 SIGHUP
 - `INSTALL4J_ADD_VM_PARAMS`：Nexus 的 JVM 參數；`-Xms`/`-Xmx`/`-XX:MaxDirectMemorySize` 皆 2703m，`-Djava.util.prefs.userRoot=/nexus-data/javaprefs` 把 Java preferences 放在可寫的資料 volume
 - `subPath: nexus.properties`、`subPath: logback.xml`：只把 ConfigMap 的單一檔案唯讀掛到 Nexus 的設定位置
 - `secret: {secretName: nexus-secrets-key, defaultMode: 0400}`：加密金鑰檔掛在 /nexus-secrets，權限 0400
@@ -146,7 +146,7 @@ cat nexus.kube
 - `--overwrite`：覆寫既有單元
 - `podman kube play --configmap nexus-config.yaml,nexus-nginx-main.yaml,nexus-nginx-site.yaml nexus.yaml`：要轉換的指令，Pod YAML 加上三個 ConfigMap
 - `[Service] Restart=always`：Pod 異常結束時，systemd 自動重新啟動 nexus.service；手動 `systemctl --user stop` 不受影響
-- Pod YAML 的 `restartPolicy: Always` 只會重啟單一容器，整個 Pod 結束時要靠這一行
+- Pod YAML 的 `restartPolicy: Always` 只會重啟單一 container，整個 Pod 結束時要靠這一行
 
 ## 4. 先建立一次 Pod 但不啟動，讓 podman 產生 secret 與 ConfigMap 的 volume
 
@@ -158,7 +158,7 @@ podman kube play --start=false --configmap nexus-config.yaml --configmap nexus-n
 ```
 
 - `systemctl --user stop nexus.service || true`：服務若已在跑則先停止，沒在跑也不報錯
-- `--start=false`：只建立 Pod 與 volume，不啟動容器
+- `--start=false`：只建立 Pod 與 volume，不啟動 container
 - `--configmap ...`：三個 ConfigMap 各自指定一次
 - `podman kube down nexus.yaml`：移除剛建立的 Pod，volume 保留
 
@@ -170,7 +170,7 @@ podman unshare chown \
 podman unshare ls -ln "$(podman volume inspect nexus-secrets-key --format '{{.Mountpoint}}')"
 ```
 
-- `podman unshare chown -R 200:200`：podman 建立的 secret volume 檔案屬於容器內 root（0400），Nexus（UID 200）讀不到；擁有者改為 200，權限維持 0400，之後重啟擁有者會保留
+- `podman unshare chown -R 200:200`：podman 建立的 secret volume 檔案屬於 container 內 root（0400），Nexus（UID 200）讀不到；擁有者改為 200，權限維持 0400，之後重啟擁有者會保留
 - `podman unshare ls -ln`：確認擁有者與權限
 
 ## 6. 啟動 nexus 服務
@@ -182,7 +182,7 @@ systemctl --user start nexus.service
 
 - `daemon-reload`：重新載入 systemd user 設定，Quadlet 由 nexus.kube 產生 nexus.service
 
-## 7. 等待 Nexus 啟動完成，確認服務與三個容器狀態
+## 7. 等待 Nexus 啟動完成，確認服務與三個 container 狀態
 
 ```bash
 for i in $(seq 1 60); do
@@ -196,9 +196,9 @@ podman ps --format '{{.Names}} {{.Status}}'
 - `for i in $(seq 1 60) ... sleep 5`：每 5 秒檢查一次，最多 5 分鐘；首次啟動約 30 到 90 秒
 - `grep -q 'Started SonatypeNexusRepositoryApplication' <<<"$(podman logs nexus-nexus 2>&1)"`：Nexus log 出現這行代表啟動完成
 - `sed -n 1,5p`：只看服務狀態的前 5 行
-- `podman ps --format '{{.Names}} {{.Status}}'`：列出容器名稱與狀態
+- `podman ps --format '{{.Names}} {{.Status}}'`：列出 container 名稱與狀態
 
-## 8. 檢查各容器日誌：Nexus 啟動完成、nginx 設定載入、step 續簽程序已啟動
+## 8. 檢查各 container 日誌：Nexus 啟動完成、nginx 設定載入、step 續簽程序已啟動
 
 ```bash
 podman logs nexus-nexus 2>&1 | grep 'Started SonatypeNexusRepositoryApplication'

@@ -1,12 +1,12 @@
 ---
 title: "Nexus Repository 總覽"
-source_sha256: 006656847aed
+source_sha256: 87c338e5485d
 sidebar_position: 0
 ---
 
 # Nexus Repository 總覽
 
-Nexus 提供檔案倉庫，並代理 Docker Hub，讓不能上網的 Harbor 也能取得 Docker Hub 的映像檔。
+Nexus 提供檔案倉庫，並代理 Docker Hub，讓不能上網的 Harbor 也能取得 Docker Hub 的 image。
 
 :::caution 範例值
 本頁的主機名稱、IP 都是範例值，請換成你環境的實際值。
@@ -14,7 +14,7 @@ Nexus 提供檔案倉庫，並代理 Docker Hub，讓不能上網的 Harbor 也�
 
 ## 架構
 
-一個 Pod 裡有三個容器：nginx 負責 HTTPS，nexus 是倉庫本體，step 負責續簽憑證。
+一個 Pod 裡有三個 container：nginx 負責 HTTPS，nexus 是倉庫本體，step 負責續簽憑證。
 
 ```mermaid
 flowchart TB
@@ -30,9 +30,9 @@ flowchart TB
 
 **名詞**
 
-- **Pod**：一組一起執行的容器，這裡有 nginx、Nexus Repository、step 三個。
+- **Pod**：一組一起執行的 container，這裡有 nginx、Nexus Repository、step 三個。
 - **Proxy Repository**：Nexus 官方功能，代替別人去外部下載並留一份副本。
-- **sidecar**：和主程式放在同一個 Pod、負責輔助工作的容器。
+- **sidecar**：和主程式放在同一個 Pod、負責輔助工作的 container。
 
 **流程**
 
@@ -44,22 +44,22 @@ flowchart TB
 |---|---|
 | 主機 | 10.0.0.72，RHEL 9.9，SELinux enforcing |
 | 網址 | `https://nexus.example.internal` |
-| Docker Hub 代理 | `https://dockerhub.nexus.example.internal`，見第 10 章；只提供白名單內的映像檔，見第 12 章 |
+| Docker Hub 代理 | `https://dockerhub.nexus.example.internal`，見第 10 章；只提供白名單內的 image，見第 12 章 |
 | Trivy 資料庫代理 | 儲存庫 `ghcr-proxy`，唯一開放匿名讀取，見第 11 章 |
 | 執行方式 | rootless Podman，系統帳號 `nexus`，Quadlet 產生 `nexus.service` |
 | 憑證 | Step CA 簽發，效期 720h，到 2/3 時自動續簽 |
 | 記憶體 | 主機 7 GB，JVM heap 2703 MB，首次啟動約 30 秒 |
 
-### 三個容器
+### 三個 container
 
-| 容器 | 映像檔 | 做什麼 |
+| container | image | 做什麼 |
 |---|---|---|
 | nginx | `nginxinc/nginx-unprivileged:1.31.2-alpine` | 終止 TLS，轉給 nexus；對外 443 |
 | nexus | `sonatype/nexus3:3.99.2` | 倉庫本體，只聽 pod 內部 8081 |
 | step | `smallstep/step-cli:0.31.0` | 續簽憑證，成功後讓 nginx 重新載入 |
 
 :::info 為什麼 nginx 與 step 用同一個 UID、共用行程空間
-step 換證後要對 nginx 送 SIGHUP。要送得到，兩個容器必須看得到同一個 pid，並且是同一個 UID。兩者都已移除所有 capabilities，根檔案系統唯讀。
+step 換證後要對 nginx 送 SIGHUP。要送得到，兩個 container 必須看得到同一個 pid，並且是同一個 UID。兩者都已移除所有 capabilities，根檔案系統唯讀。
 :::
 
 ## 檔案位置
@@ -76,7 +76,7 @@ step 換證後要對 nginx 送 SIGHUP。要送得到，兩個容器必須看得�
 | volume `nexus-data` | Nexus 資料、blob、log |
 | volume `nexus-tls` | 伺服器憑證與私鑰 |
 | volume `nexus-step` | step 設定與 Root CA |
-| secret `nexus-admin` | admin 密碼，不掛進容器，只供維運指令讀取 |
+| secret `nexus-admin` | admin 密碼，不掛進 container，只供維運指令讀取 |
 | secret `nexus-secrets-key` | Nexus 的加密金鑰 |
 
 ## 開始前要準備
@@ -102,13 +102,13 @@ Nexus Community Edition 有使用量上限，並強制遙測。第 7 章會接�
 
 | 項目 | 內容 |
 |---|---|
-| 容器內 UID | nexus 200，nginx 與 step 1000 |
+| container 內 UID | nexus 200，nginx 與 step 1000 |
 | 服務埠 | 443/tcp 對外；8081 只在 pod 內部 |
 | 匿名存取 | 只能讀取 `ghcr-proxy`，其他儲存庫都要登入 |
 | 套用設定 | nginx 送 SIGHUP，見附錄 A；Nexus 要重啟服務，見附錄 B |
 | 設定檢查 | nginx 用 `nginx -t`；`logback.xml` 用 xmllint |
-| 保留政策 | blob store 上限 40 GiB；90 天沒被下載的元件刪除；Nexus log 保留 30 天；容器 log 10 MiB |
-| Capabilities | 三個容器都移除全部 capabilities |
+| 保留政策 | blob store 上限 40 GiB；90 天沒被下載的元件刪除；Nexus log 保留 30 天；container log 10 MiB |
+| Capabilities | 三個 container 都移除全部 capabilities |
 
 :::note CA 主機上的提示訊息
 在 CA 主機執行 `sudo -iu stepca` 時會印出 `'unknown': I need something more specific.`，與指令結果無關。

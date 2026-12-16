@@ -1,6 +1,6 @@
 ---
 title: "Harbor 維運與疑難排解"
-source_sha256: 185a29c4eb13
+source_sha256: bc19317d3542
 sidebar_position: 99
 ---
 
@@ -139,41 +139,41 @@ Harbor API 提供的 Root CA 是 `/var/lib/harbor/ca_download/ca.crt` 這份複�
 ### client 的 robot 帳號
 
 - `robot$dockerhub+client-pull` 只能從 `dockerhub` 專案拉取，365 天後到期。
-- 可拉取的映像檔由 Nexus 白名單決定，見 Nexus 第 12 章。
+- 可拉取的 image 由 Nexus 白名單決定，見 Nexus 第 12 章。
 - 到期前或密碼疑似外洩時，重跑第 10 章換發新密碼，client 再重做第 11 章第 3 步登入。
 - 要給其他 client 不同帳號，把第 10 章的 `"name"` 換成別的名稱。
 
 ### 掃描與 SBOM
 
-- **網頁**：Projects → 專案 → 映像檔 → SCAN VULNERABILITY 或 GENERATE SBOM。
+- **網頁**：Projects → 專案 → image → SCAN VULNERABILITY 或 GENERATE SBOM。
 - **API**：`POST .../artifacts/<tag>/scan`。弱點掃描不用帶 body；SBOM 的 body 是 `{"scan_type":"sbom"}`。
 
 ## 附錄 D　驗證腳本
 
 | 腳本 | 驗證內容 |
 |---|---|
-| `v00-browser-image.sh` | 在 client 建立 headless Chromium 檢查用的映像檔 |
+| `v00-browser-image.sh` | 在 client 建立 headless Chromium 檢查用的 image |
 | `v01-ports-firewall.sh` | 80 不通，443 與 9090 可連；允許網段改錯時 9090 被擋 |
 | `v02-clients.sh` | client 用 podman login、push、pull；瀏覽器信任 CA 後沒有憑證錯誤，沒信任時一定出錯 |
 | `v03-renew-auto.sh` | 15 分鐘短效憑證到期前自動換證，client 看到序號改變 |
 | `v04-renew-expired.sh` | 憑證過期後，續簽服務仍能換證並恢復連線 |
 | `v05-restore-30d.sh` | 換回 30 天正式憑證 |
 | `v06-reboot.sh` | 重開機後 Harbor、Step CA、續簽 timer 自動恢復 |
-| `v07-offline-network.sh` | Harbor 容器無法直接上網；其他容器可以 |
-| `v08a-test-images.sh` | 推送 alpine:3.12.0 與 log4j 測試映像檔 |
+| `v07-offline-network.sh` | Harbor container 無法直接上網；其他 container 可以 |
+| `v08a-test-images.sh` | 推送 alpine:3.12.0 與 log4j 測試 image |
 | `v08b-scan-without-db.sh` | 沒有資料庫時離線掃描一定失敗 |
 | `v08c-scan-sbom.sh` | 離線掃描找到 OS 漏洞與 CVE-2021-44228，並產生 SBOM |
 | `v09-renew-walkthrough.sh` | 逐步換證，每一步比對憑證序號，nginx 不重啟 |
-| `v10-proxy-cache.sh` | client 經 Harbor 拉取 Docker Hub 映像檔，Harbor 與 Nexus 都有快取；斷網、配額、保留政策、GC 都符合預期 |
+| `v10-proxy-cache.sh` | client 經 Harbor 拉取 Docker Hub image，Harbor 與 Nexus 都有快取；斷網、配額、保留政策、GC 都符合預期 |
 
 ## 附錄 E　疑難排解
 
-### 拉取 Docker Hub 映像檔出現 not found
+### 拉取 Docker Hub image 出現 not found
 
-錯誤訊息：`unknown: repository dockerhub/<映像檔> not found` 或 `artifact dockerhub/<映像檔>:<tag> not found`，但 Docker Hub 上確實有這個映像檔。
+錯誤訊息：`unknown: repository dockerhub/<image> not found` 或 `artifact dockerhub/<image>:<tag> not found`，但 Docker Hub 上確實有這個 image。
 
-- **原因**：映像檔或 tag 不在 Nexus 白名單（Nexus 第 12 章）。Nexus 回 403，Harbor 轉成 not found。
-- **處理**：請 Nexus 管理員把映像檔加入白名單（Nexus 第 12 章或附錄 F），加入後立即可以拉取。
+- **原因**：image 或 tag 不在 Nexus 白名單（Nexus 第 12 章）。Nexus 回 403，Harbor 轉成 not found。
+- **處理**：請 Nexus 管理員把 image 加入白名單（Nexus 第 12 章或附錄 F），加入後立即可以拉取。
 
 ### 掃描失敗：429 Too Many Requests
 
@@ -223,12 +223,12 @@ trivy-adapter 日誌出現 `429 Too Many Requests` 或 `Too many authentication 
 - **原因**：建立 proxy cache 專案時，Harbor 已自動產生一條 7 天的預設保留政策。
 - **處理**：用專案的 `retention_id` 改以 PUT 更新，見附錄 A。網頁操作則是編輯既有規則，見第 9 章第 7 步。
 
-### podman 拉取後映像檔沒有 tag
+### podman 拉取後 image 沒有 tag
 
 幾分鐘後才出現 manifest list。
 
 - **原因**：Harbor 只在收到 HEAD 請求時補 tag，Docker 會送，podman 不會。多平台的 manifest list 會等約 400 秒後才存。
-- **處理**：不用處理，拉取不受影響。GC 不可開啟「刪除沒有 tag 的映像檔」，否則每週會清掉還在用的快取。
+- **處理**：不用處理，拉取不受影響。GC 不可開啟「刪除沒有 tag 的 image」，否則每週會清掉還在用的快取。
 
 ### 同名重建 proxy cache 專案後沒有 manifest list
 
@@ -239,7 +239,7 @@ trivy-adapter 日誌出現 `429 Too Many Requests` 或 `Too many authentication 
   docker exec redis redis-cli -n 0 --scan --pattern 'cache:manifestlist:dockerhub/*'
   ```
 
-### Harbor 連不到 Nexus 時，已快取的映像檔也拉不到
+### Harbor 連不到 Nexus 時，已快取的 image 也拉不到
 
 - **原因**：上游不可用時，Harbor 只用有 tag 的本機快取，podman 拉取的快取沒有 tag。
 - **處理**：恢復 Harbor 到 Nexus 的連線。如果只是 Nexus 連不到 Docker Hub，不受影響，Nexus 會用快取回應。
