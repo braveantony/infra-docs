@@ -6,220 +6,629 @@ sidebar_position: 13
 # 第 13 章　在乾淨的 client 驗證 Docker Hub 白名單
 
 :::info 執行位置
-主機 `10.0.0.71`，身分 `ops`。本頁指令與 Nexus Repository 驗證時錄影執行的指令檔相同（`nexus/steps/13-allowlist-client.sh`）。
+本章混合網頁操作與指令，每一步開頭的「執行位置」標出在哪台主機、用哪個帳號或在瀏覽器操作。網頁步驟的編號對應截圖上的紅框「步驟N」；整章依序實際執行並錄影存證（`ui-shots/nexus-13-run.sh`），指令與本頁相同。
 :::
 :::caution 範例值
 本頁的主機名稱、IP，以及含內部名稱的檔名（例如 `example.internal`、`10.0.0.x`、`internal-root-ca.crt`）都是替換過的範例值。照做時請換成你環境的實際值，並在「執行位置」指定的主機上執行。
 :::
 
-## 1. 在 10.0.0.4 建立全新的帳號 pulltest，當作乾淨的 client
+## 1. 建立全新的帳號 pulltest，當作乾淨的 client
+
+
+📍 **執行位置**：client（10.0.0.4），有 sudo 權限的管理帳號
+
 
 ```bash
-ssh -n 10.0.0.4 'if id pulltest >/dev/null 2>&1; then sudo loginctl disable-linger pulltest; sudo pkill -u pulltest; sleep 3; sudo userdel -r pulltest 2>/dev/null; fi
-sudo useradd -m -s /bin/bash pulltest && sudo loginctl enable-linger pulltest
-grep "^pulltest:" /etc/subuid
-sudo -iu pulltest sh -c "echo home: \$(ls -A ~ | tr \"\n\" \" \"); XDG_RUNTIME_DIR=/run/user/\$(id -u) podman images --format x | wc -l | sed \"s/^/images: /\"; ls ~/.config/containers 2>&1 | sed -n 1p"'
+sudo useradd -m -s /bin/bash pulltest
+sudo loginctl enable-linger pulltest
+sudo install -d -m 700 -o pulltest -g pulltest /home/pulltest/.ssh
+sudo install -m 600 -o pulltest -g pulltest ~/.ssh/authorized_keys /home/pulltest/.ssh/
 ```
 
-- 新帳號沒有信任過 Root CA、沒有登入資訊、沒有任何 image，等同一台全新的 client
+- 新帳號沒有信任過 Root CA、沒有登入過 Harbor、沒有任何 image，等同一台全新的 client
 - `enable-linger`：讓 pulltest 有自己的 systemd user session，rootless podman 才能正常運作
-- 帳號已存在（重跑時）先刪除再重建，確保每次都從乾淨狀態開始
+- `authorized_keys`：複製管理帳號的 SSH 公鑰，讓管理員可以在第 4 步把 robot 密碼送到 pulltest
+- 之後標示「帳號 pulltest」的步驟，都以 pulltest 登入 client 後執行
 
-## 2. 設定之後各步驟共用的變數與函式
+## 2. 從 Harbor 下載 Root CA，核對指紋後設為信任
 
-```bash
-R=harbor.example.internal/dockerhub
-H=https://harbor.example.internal/api/v2.0
-U=https://nexus.example.internal/service/rest/v1
-C() { printf '%s\n' 'export XDG_RUNTIME_DIR=/run/user/$(id -u)' "$*" | ssh 10.0.0.4 'sudo -iu pulltest bash -s'; }
-pull() { C podman rmi -i "$R/$1" >/dev/null 2>&1; OUT=$(C podman pull -q "$R/$1" 2>&1); RC=$?; echo "pull $1 → $(tail -n1 <<<"$OUT")"; return $RC; }
-HA() { curl -s -K <(sudo cat /etc/harbor/secrets/admin-password | sed 's/^/user = "admin:/; s/$/"/') "$@"; }
-NA() { curl -s -K <(ssh -n 10.0.0.72 "sudo su - nexus -c 'podman secret inspect --showsecret --format {{.SecretData}} nexus-admin'" 2>/dev/null | sed -n 's/^  password: //p' | base64 -d | sed 's/^/user = "admin:/; s/$/"/') "$@"; }
-hclear() { HA -o /dev/null -X DELETE "$H/projects/dockerhub/repositories/${1//\//%252F}"; }
-hcount() { HA "$H/projects/dockerhub/repositories/${1//\//%252F}/artifacts?page_size=100" | jq 'if type == "array" then length else 0 end'; }
-nclear() { for id in $(NA "$U/search?repository=dockerhub-proxy&name=$1" | jq -r '.items[].id'); do NA -o /dev/null -X DELETE "$U/components/$id"; done; }
-ncount() { NA "$U/search?repository=dockerhub-proxy&name=$1&version=$2" | jq '.items | length'; }
-rule() { NA "$U/routing-rules/dockerhub-allowlist" | jq -c "$1" | NA -o /dev/null -w "allowlist update: HTTP %{http_code}\n" -H 'Content-Type: application/json' -X PUT -d @- "$U/routing-rules/dockerhub-allowlist"; }
-cache() {
-  for i in $(seq 1 18); do
-    HC=$(hcount $1); NC=$(ncount $1 $2); [ "$((HC > 0))$((NC > 0))" = "$3" ] && break; sleep 5
-  done
-  echo "cached in Harbor: $HC artifacts, in Nexus: $NC components"; [ "$((HC > 0))$((NC > 0))" = "$3" ]
-}
-```
 
-- `C <指令>`：在乾淨的 client（10.0.0.4 的 pulltest）執行
-- `pull <image>`：client 先刪除本機的 image，再經 Harbor 拉取，顯示最後一行結果
-- `HA`、`NA`：以 Harbor、Nexus 的 admin 呼叫 API，準備各情境的快取狀態；密碼從 secret 讀入，不出現在畫面
-- `hclear`／`nclear`：刪除 Harbor／Nexus 上這個 image 的快取
-- `rule`：修改白名單（以 jq 改 matchers）
-- `cache <image> <tag> <Harbor><Nexus>`：等到快取狀態符合情境（最多 90 秒）並顯示筆數；1 是有、0 是沒有，例如 `10` 是只有 Harbor 有
-- Harbor 在拉取完成後才於背景寫入快取，所以要等待，不能拉完立刻檢查
+📍 **執行位置**：client（10.0.0.4），帳號 pulltest
 
-## 3. client 從 Harbor 下載 Root CA，核對指紋後設為信任
 
 ```bash
 FP=83:55:0A:D9:82:32:21:5A:7E:60:21:29:3B:6B:C2:C8:EF:5C:38:C5:C7:AC:39:27:B1:ED:2C:BF:71:DC:FE:B0
-C "curl -sSk https://harbor.example.internal/api/v2.0/systeminfo/getcert -o /tmp/root_ca.crt
-openssl x509 -in /tmp/root_ca.crt -noout -fingerprint -sha256 | grep '=$FP\$' \
-  && install -D -m 0644 /tmp/root_ca.crt ~/.config/containers/certs.d/harbor.example.internal/ca.crt"
+mkdir -p -m 700 ~/harbor-client
+curl -sSk https://harbor.example.internal/api/v2.0/systeminfo/getcert -o ~/harbor-client/root_ca.crt
+openssl x509 -in ~/harbor-client/root_ca.crt -noout -fingerprint -sha256 | grep "=$FP$"
+install -D -m 0644 ~/harbor-client/root_ca.crt ~/.config/containers/certs.d/harbor.example.internal/ca.crt
 ```
 
-- 與 Harbor 第 11 章第 2 步相同
+- 與 Harbor 手冊第 11 章第 2 步相同
+- `grep "=$FP$"`：印出相符的指紋；沒有印出任何東西就是指紋不符，不要執行下一行
 
-## 4. 沒有登入時拉取，Harbor 要求登入
+## 3. 沒有登入就拉取：Harbor 拒絕
+
+
+📍 **執行位置**：client（10.0.0.4），帳號 pulltest
+
 
 ```bash
-! pull library/alpine:3.21 && grep -q unauthorized <<<"$OUT" \
-  && echo "PASS: pulling without login is refused (unauthorized)"
+podman pull harbor.example.internal/dockerhub/library/alpine:3.21 2>&1 | grep unauthorized
 ```
 
-## 5. 管理員交付 robot 密碼，client 以 robot 帳號登入
+- `2>&1 | grep unauthorized`：只顯示錯誤訊息中含 unauthorized 的那一行
+- Proxy Cache 專案不是公開的，沒有登入不能拉取
+
+## 4. 把 robot 密碼交給 client
+
+
+📍 **執行位置**：Harbor 主機（10.0.0.71），有 sudo 權限的管理帳號
+
 
 ```bash
-sudo cat /etc/harbor/secrets/robot-client-pull \
-  | ssh 10.0.0.4 "sudo -iu pulltest sh -c 'umask 077; mkdir -p ~/harbor-client; cat > ~/harbor-client/robot-client-pull'"
-C 'podman login --password-stdin -u "robot\$dockerhub+client-pull" harbor.example.internal < ~/harbor-client/robot-client-pull'
+sudo cat /etc/harbor/secrets/robot-client-pull | ssh pulltest@10.0.0.4 'umask 077; cat > ~/harbor-client/robot-client-pull'
 ```
 
-- 密碼經管線從 Harbor 主機送到 client 的 0600 檔案，不出現在畫面
-- 與 Harbor 第 10 章第 6 步、第 11 章第 3 步相同
+- 與 Harbor 手冊第 10 章第 6 步相同：密碼經 SSH 管線送到 client，存成只有 pulltest 可讀的檔案，不出現在畫面
 
-## 6. 白名單內、Harbor 與 Nexus 都沒有快取：拉得到
+## 5. 以唯讀的 robot 帳號登入 Harbor
+
+
+📍 **執行位置**：client（10.0.0.4），帳號 pulltest
+
 
 ```bash
-hclear library/alpine; nclear library/alpine
-cache library/alpine 3.19 00 && pull library/alpine:3.19 && cache library/alpine 3.19 11 \
-  && echo "PASS: allowed, cached nowhere: pulled from Docker Hub through Nexus and Harbor"
+podman login --password-stdin -u 'robot$dockerhub+client-pull' harbor.example.internal < ~/harbor-client/robot-client-pull
 ```
 
-## 7. 白名單內、只有 Harbor 有快取：拉得到
+- 與 Harbor 手冊第 11 章第 3 步相同
+
+## 6. 以 admin 登入 Harbor 網頁
+
+
+📍 **執行位置**：管理員電腦的瀏覽器
+
+
+用瀏覽器開啟 `https://harbor.example.internal`。之後要在 Harbor 網頁確認或刪除快取時，都在這個分頁操作。
+
+1. Username 輸入 <u><strong>admin</strong></u>
+2. Password 輸入 admin 密碼（Harbor 手冊第 5 章產生，存在 /etc/harbor/secrets/admin-password）
+3. 按 LOG IN
+
+![以 admin 登入 Harbor](./img/nexus-13-6-a-login.png)
+
+*畫面：以 admin 登入 Harbor*
+
+## 7. 以 admin 登入 Nexus 網頁
+
+
+📍 **執行位置**：管理員電腦的瀏覽器
+
+
+另開一個分頁開啟 `https://nexus.example.internal`。之後要在 Nexus 網頁確認或刪除快取、修改白名單時，都在這個分頁操作。
+
+1. 按右上角 Log In
+2. Username 輸入 <u><strong>admin</strong></u>
+3. Password 輸入 admin 密碼（第 7 章設定）
+4. 按 Log in
+5. 按右上角 Switch to Classic UI
+6. 按 Use Classic UI
+
+![首頁開放匿名瀏覽，從右上角登入](./img/nexus-13-7-a-home.png)
+
+*畫面：首頁開放匿名瀏覽，從右上角登入*
+
+![以 admin 登入 Nexus](./img/nexus-13-7-b-login.png)
+
+*畫面：以 admin 登入 Nexus*
+
+![切換到 Classic UI](./img/nexus-13-7-c-classic.png)
+
+*畫面：切換到 Classic UI*
+
+![確認使用 Classic UI](./img/nexus-13-7-d-classic.png)
+
+*畫面：確認使用 Classic UI*
+
+## 8. 拉取白名單內的 alpine:3.21，讓 Harbor 與 Nexus 都留下快取
+
+
+📍 **執行位置**：client（10.0.0.4），帳號 pulltest
+
 
 ```bash
-pull library/alpine:3.20 >/dev/null; cache library/alpine 3.20 11 >/dev/null; nclear library/alpine
-cache library/alpine 3.20 10 && pull library/alpine:3.20 \
-  && echo "PASS: allowed, cached only in Harbor: pulled"
+podman pull harbor.example.internal/dockerhub/library/alpine:3.21
 ```
 
-- Harbor 每次都先向 Nexus 確認，所以 Nexus 沒有快取時，會再向 Docker Hub 取得
+- 這一步只是準備第 10 步的情境
 
-## 8. 白名單內、只有 Nexus 有快取：拉得到
+## 9. 確認 Harbor 與 Nexus 都有 alpine 的快取
+
+
+📍 **執行位置**：管理員電腦的瀏覽器
+
+
+Harbor 在 client 拉取完成後才在背景寫入快取，列表還沒出現時，等幾秒再按重新整理。
+
+1. Harbor 分頁：左側選單點 Projects
+2. 專案列表點 dockerhub
+3. Repositories 列表有 dockerhub/library/alpine
+4. Nexus 分頁：左側選單點 Browse
+5. 點 dockerhub-proxy
+6. 展開 v2 底下的 library，裡面有 alpine
+
+![Harbor：開啟專案 dockerhub](./img/nexus-13-9-a-harbor.png)
+
+*畫面：Harbor：開啟專案 dockerhub*
+
+![Harbor 有 alpine 的快取](./img/nexus-13-9-b-harbor-list.png)
+
+*畫面：Harbor 有 alpine 的快取*
+
+![Nexus：瀏覽 dockerhub-proxy](./img/nexus-13-9-c-nexus.png)
+
+*畫面：Nexus：瀏覽 dockerhub-proxy*
+
+![Nexus 有 alpine 的快取](./img/nexus-13-9-d-nexus-tree.png)
+
+*畫面：Nexus 有 alpine 的快取*
+
+## 10. 白名單內、Harbor 與 Nexus 都有快取：拉得到
+
+
+📍 **執行位置**：client（10.0.0.4），帳號 pulltest
+
 
 ```bash
-pull library/alpine:3.18 >/dev/null; cache library/alpine 3.18 11 >/dev/null; hclear library/alpine
-cache library/alpine 3.18 01 && pull library/alpine:3.18 \
-  && echo "PASS: allowed, cached only in Nexus: pulled"
+podman rmi harbor.example.internal/dockerhub/library/alpine:3.21
+podman pull harbor.example.internal/dockerhub/library/alpine:3.21
 ```
 
-## 9. 白名單內、Harbor 與 Nexus 都有快取：拉得到
+- `podman rmi`：先刪除 client 上的 image，確保這次真的經 Harbor 拉取
+
+## 11. 刪除 Harbor 與 Nexus 上 alpine 的快取
+
+
+📍 **執行位置**：管理員電腦的瀏覽器
+
+1. Harbor 分頁：左側選單點 Projects
+2. 專案列表點 dockerhub
+3. 勾選 dockerhub/library/alpine
+4. 按 DELETE
+5. 確認視窗按 DELETE
+6. Nexus 分頁：左側選單點 Browse
+7. 點 dockerhub-proxy
+8. 展開 v2 底下的 library，點 alpine
+9. 按 Delete folder
+10. 確認視窗按 Yes
+11. 等幾秒後按上方的重新整理圖示，library 底下已經沒有 alpine
+
+- 刪除的是快取，下次有人拉取時會再從 Docker Hub 取得
+
+
+- Nexus 把 image 層放在共用的 v2/blobs；刪除 alpine 資料夾是刪除 alpine 的 manifest，Nexus 下次會再向 Docker Hub 取得
+
+
+![Harbor：開啟專案 dockerhub](./img/nexus-13-11-a-harbor.png)
+
+*畫面：Harbor：開啟專案 dockerhub*
+
+![勾選 Harbor 上的 dockerhub/library/alpine](./img/nexus-13-11-b-harbor-select.png)
+
+*畫面：勾選 Harbor 上的 dockerhub/library/alpine*
+
+![確認刪除 dockerhub/library/alpine](./img/nexus-13-11-b-harbor-confirm.png)
+
+*畫面：確認刪除 dockerhub/library/alpine*
+
+![Nexus：瀏覽 dockerhub-proxy](./img/nexus-13-11-c-nexus.png)
+
+*畫面：Nexus：瀏覽 dockerhub-proxy*
+
+![選取 Nexus 上的 v2/library/alpine](./img/nexus-13-11-d-nexus-folder.png)
+
+*畫面：選取 Nexus 上的 v2/library/alpine*
+
+![確認刪除 v2/library/alpine](./img/nexus-13-11-d-nexus-confirm.png)
+
+*畫面：確認刪除 v2/library/alpine*
+
+![Nexus 已沒有 alpine 的快取](./img/nexus-13-11-d-nexus-gone.png)
+
+*畫面：Nexus 已沒有 alpine 的快取*
+
+## 12. 白名單內、Harbor 與 Nexus 都沒有快取：拉得到
+
+
+📍 **執行位置**：client（10.0.0.4），帳號 pulltest
+
 
 ```bash
-pull library/alpine:3.21 >/dev/null
-cache library/alpine 3.21 11 && pull library/alpine:3.21 \
-  && echo "PASS: allowed, cached in both: pulled"
+podman rmi harbor.example.internal/dockerhub/library/alpine:3.21
+podman pull harbor.example.internal/dockerhub/library/alpine:3.21
 ```
 
-## 10. 白名單外、Harbor 與 Nexus 都沒有快取：not found
+- Nexus 向 Docker Hub 下載，Harbor 再向 Nexus 下載，之後兩邊又都有快取
+
+## 13. 只刪除 Nexus 上 alpine 的快取，留下 Harbor 的
+
+
+📍 **執行位置**：管理員電腦的瀏覽器
+
+1. Harbor 分頁：左側選單點 Projects
+2. 專案列表點 dockerhub
+3. Repositories 列表有 dockerhub/library/alpine
+4. Nexus 分頁：左側選單點 Browse
+5. 點 dockerhub-proxy
+6. 展開 v2 底下的 library，點 alpine
+7. 按 Delete folder
+8. 確認視窗按 Yes
+9. 等幾秒後按上方的重新整理圖示，library 底下已經沒有 alpine
+
+![Harbor：開啟專案 dockerhub](./img/nexus-13-13-a-harbor.png)
+
+*畫面：Harbor：開啟專案 dockerhub*
+
+![Harbor 有 alpine 的快取](./img/nexus-13-13-b-harbor-list.png)
+
+*畫面：Harbor 有 alpine 的快取*
+
+![Nexus：瀏覽 dockerhub-proxy](./img/nexus-13-13-c-nexus.png)
+
+*畫面：Nexus：瀏覽 dockerhub-proxy*
+
+![選取 Nexus 上的 v2/library/alpine](./img/nexus-13-13-d-nexus-folder.png)
+
+*畫面：選取 Nexus 上的 v2/library/alpine*
+
+![確認刪除 v2/library/alpine](./img/nexus-13-13-d-nexus-confirm.png)
+
+*畫面：確認刪除 v2/library/alpine*
+
+![Nexus 已沒有 alpine 的快取](./img/nexus-13-13-d-nexus-gone.png)
+
+*畫面：Nexus 已沒有 alpine 的快取*
+
+## 14. 白名單內、只有 Harbor 有快取：拉得到
+
+
+📍 **執行位置**：client（10.0.0.4），帳號 pulltest
+
 
 ```bash
-hclear library/redis; nclear library/redis
-cache library/redis 7.4-alpine 00 && ! pull library/redis:7.4-alpine && grep -q "not found" <<<"$OUT" \
-  && echo "PASS: not allowed, cached nowhere: not found"
+podman rmi harbor.example.internal/dockerhub/library/alpine:3.21
+podman pull harbor.example.internal/dockerhub/library/alpine:3.21
 ```
 
-## 11. 白名單外、只有 Harbor 有快取：not found
+- Harbor 每次都先向 Nexus 確認 manifest，Nexus 沒有快取時會向 Docker Hub 取得
+
+## 15. 只刪除 Harbor 上 alpine 的快取，留下 Nexus 的
+
+
+📍 **執行位置**：管理員電腦的瀏覽器
+
+1. Nexus 分頁：左側選單點 Browse
+2. 點 dockerhub-proxy
+3. 展開 v2 底下的 library，裡面有 alpine
+4. Harbor 分頁：左側選單點 Projects
+5. 專案列表點 dockerhub
+6. 勾選 dockerhub/library/alpine
+7. 按 DELETE
+8. 確認視窗按 DELETE
+
+![Nexus：瀏覽 dockerhub-proxy](./img/nexus-13-15-a-nexus.png)
+
+*畫面：Nexus：瀏覽 dockerhub-proxy*
+
+![Nexus 有 alpine 的快取](./img/nexus-13-15-b-nexus-tree.png)
+
+*畫面：Nexus 有 alpine 的快取*
+
+![Harbor：開啟專案 dockerhub](./img/nexus-13-15-c-harbor.png)
+
+*畫面：Harbor：開啟專案 dockerhub*
+
+![勾選 Harbor 上的 dockerhub/library/alpine](./img/nexus-13-15-d-harbor-select.png)
+
+*畫面：勾選 Harbor 上的 dockerhub/library/alpine*
+
+![確認刪除 dockerhub/library/alpine](./img/nexus-13-15-d-harbor-confirm.png)
+
+*畫面：確認刪除 dockerhub/library/alpine*
+
+## 16. 白名單內、只有 Nexus 有快取：拉得到
+
+
+📍 **執行位置**：client（10.0.0.4），帳號 pulltest
+
 
 ```bash
-rule '.matchers += ["^/v2/library/nginx/.*"]'; pull library/nginx:1.27-alpine >/dev/null
-cache library/nginx 1.27-alpine 11 >/dev/null; rule '.matchers -= ["^/v2/library/nginx/.*"]'; nclear library/nginx
-cache library/nginx 1.27-alpine 10 && ! pull library/nginx:1.27-alpine && grep -q "not found" <<<"$OUT" \
-  && echo "PASS: not allowed, cached only in Harbor: not found, the Harbor copy is not served"
+podman rmi harbor.example.internal/dockerhub/library/alpine:3.21
+podman pull harbor.example.internal/dockerhub/library/alpine:3.21
 ```
 
-- 先暫時把 nginx 加入白名單拉一次讓兩邊都留下快取，再移出白名單並刪除 Nexus 的快取
+## 17. 白名單外、Harbor 與 Nexus 都沒有快取：not found
 
-## 12. 白名單外、只有 Nexus 有快取：not found
+
+📍 **執行位置**：client（10.0.0.4），帳號 pulltest
+
 
 ```bash
-rule '.matchers += ["^/v2/library/nginx/.*"]'; pull library/nginx:1.27-alpine >/dev/null
-cache library/nginx 1.27-alpine 11 >/dev/null; rule '.matchers -= ["^/v2/library/nginx/.*"]'; hclear library/nginx
-cache library/nginx 1.27-alpine 01 && ! pull library/nginx:1.27-alpine && grep -q "not found" <<<"$OUT" \
-  && echo "PASS: not allowed, cached only in Nexus: not found, the Nexus copy is not served"
+podman pull harbor.example.internal/dockerhub/library/redis:7.4-alpine 2>&1 | grep "not found"
 ```
 
-## 13. 加入白名單後立即拉得到
+- redis 從未加入白名單，Nexus 從來沒有下載過，兩邊都不會有快取
+- Harbor 顯示 not found，是因為 Nexus 依白名單拒絕下載
+
+## 18. 暫時把 nginx 與 httpd 加入白名單
+
+
+📍 **執行位置**：管理員電腦的瀏覽器
+
+
+第 18–25 步用這兩個 image 準備白名單外的各種快取情境，第 20 步會移出白名單。
+
+1. Nexus 分頁：按左側選單的齒輪圖示（Settings）
+2. 左側選單 Repository 底下點 Routing Rules
+3. 點 dockerhub-allowlist
+4. 按 Add Another Matcher，新欄位輸入 <u><strong>&#94;&#47;v2&#47;library&#47;&#40;nginx&#124;httpd&#41;&#47;&#46;&#42;</strong></u>
+5. 按 Save
+
+![開啟白名單 dockerhub-allowlist](./img/nexus-13-18-a-rule.png)
+
+*畫面：開啟白名單 dockerhub-allowlist*
+
+![進入 Routing Rules](./img/nexus-13-18-b-rule-nav.png)
+
+*畫面：進入 Routing Rules*
+
+![加入 Matcher ^/v2/library/(nginx|httpd)/.*](./img/nexus-13-18-c-rule-add.png)
+
+*畫面：加入 Matcher ^/v2/library/(nginx|httpd)/.**
+
+## 19. 加入白名單後立即拉得到
+
+
+📍 **執行位置**：client（10.0.0.4），帳號 pulltest
+
 
 ```bash
-rule '.matchers += ["^/v2/library/nginx/.*"]'
-pull library/nginx:1.27-alpine && cache library/nginx 1.27-alpine 11 \
-  && echo "PASS: added to the allowlist: pulled right away, no restart"
+podman pull harbor.example.internal/dockerhub/library/nginx:1.27-alpine
+podman pull harbor.example.internal/dockerhub/library/httpd:2.4-alpine
 ```
 
-## 14. 移出白名單後立即被擋，即使 Harbor 與 Nexus 都有快取
+- 修改白名單不用重啟 Nexus 或 Harbor
+- 拉取後 Harbor 與 Nexus 都有 nginx 與 httpd 的快取
+
+## 20. 把 nginx 與 httpd 移出白名單
+
+
+📍 **執行位置**：管理員電腦的瀏覽器
+
+1. Harbor 分頁：左側選單點 Projects
+2. 專案列表點 dockerhub
+3. Repositories 列表有 dockerhub/library/nginx 與 dockerhub/library/httpd
+4. Nexus 分頁：按左側選單的齒輪圖示（Settings）
+5. 左側選單 Repository 底下點 Routing Rules
+6. 點 dockerhub-allowlist
+7. ^/v2/library/(nginx|httpd)/.* 右側按垃圾桶圖示
+8. 按 Save
+
+![Harbor：開啟專案 dockerhub](./img/nexus-13-20-a-harbor.png)
+
+*畫面：Harbor：開啟專案 dockerhub*
+
+![Harbor 有 nginx、httpd 的快取](./img/nexus-13-20-b-harbor-list.png)
+
+*畫面：Harbor 有 nginx、httpd 的快取*
+
+![開啟白名單 dockerhub-allowlist](./img/nexus-13-20-c-rule.png)
+
+*畫面：開啟白名單 dockerhub-allowlist*
+
+![進入 Routing Rules](./img/nexus-13-20-d-rule-nav.png)
+
+*畫面：進入 Routing Rules*
+
+![移除 Matcher ^/v2/library/(nginx|httpd)/.*](./img/nexus-13-20-e-rule-remove.png)
+
+*畫面：移除 Matcher ^/v2/library/(nginx|httpd)/.**
+
+## 21. 移出白名單後立即被擋，即使 Harbor 與 Nexus 都有快取：not found
+
+
+📍 **執行位置**：client（10.0.0.4），帳號 pulltest
+
 
 ```bash
-rule '.matchers -= ["^/v2/library/nginx/.*"]'
-cache library/nginx 1.27-alpine 11 && ! pull library/nginx:1.27-alpine && grep -q "not found" <<<"$OUT" \
-  && echo "PASS: removed from the allowlist: not found right away, even though both hold a copy"
+podman rmi harbor.example.internal/dockerhub/library/nginx:1.27-alpine
+podman pull harbor.example.internal/dockerhub/library/nginx:1.27-alpine 2>&1 | grep "not found"
 ```
 
-## 15. 只允許單一 tag：redhat/ubi10:10.3 拉得到
+- Harbor 拉取時一定先向 Nexus 確認，Nexus 拒絕後，Harbor 不會改用自己的快取
+
+## 22. 刪除 Nexus 上 nginx 的快取，只留下 Harbor 的
+
+
+📍 **執行位置**：管理員電腦的瀏覽器
+
+1. Nexus 分頁：左側選單點 Browse
+2. 點 dockerhub-proxy
+3. 展開 v2 底下的 library，點 nginx
+4. 按 Delete folder
+5. 確認視窗按 Yes
+6. 等幾秒後按上方的重新整理圖示，library 底下已經沒有 nginx
+
+![Nexus：瀏覽 dockerhub-proxy](./img/nexus-13-22-a-nexus.png)
+
+*畫面：Nexus：瀏覽 dockerhub-proxy*
+
+![選取 Nexus 上的 v2/library/nginx](./img/nexus-13-22-b-nexus-folder.png)
+
+*畫面：選取 Nexus 上的 v2/library/nginx*
+
+![確認刪除 v2/library/nginx](./img/nexus-13-22-b-nexus-confirm.png)
+
+*畫面：確認刪除 v2/library/nginx*
+
+![Nexus 已沒有 nginx 的快取](./img/nexus-13-22-b-nexus-gone.png)
+
+*畫面：Nexus 已沒有 nginx 的快取*
+
+## 23. 白名單外、只有 Harbor 有快取：not found
+
+
+📍 **執行位置**：client（10.0.0.4），帳號 pulltest
+
 
 ```bash
-pull redhat/ubi10:10.3 && C podman run --rm $R/redhat/ubi10:10.3 cat /etc/redhat-release \
-  && echo "PASS: the allowed tag redhat/ubi10:10.3 pulls and runs"
+podman pull harbor.example.internal/dockerhub/library/nginx:1.27-alpine 2>&1 | grep "not found"
 ```
 
-## 16. 只允許單一 tag：同一個 image 的其他 tag（latest）被擋
+## 24. 刪除 Harbor 上 httpd 的快取，只留下 Nexus 的
+
+
+📍 **執行位置**：管理員電腦的瀏覽器
+
+1. Nexus 分頁：左側選單點 Browse
+2. 點 dockerhub-proxy
+3. 展開 v2 底下的 library，裡面有 httpd
+4. Harbor 分頁：左側選單點 Projects
+5. 專案列表點 dockerhub
+6. 勾選 dockerhub/library/httpd
+7. 按 DELETE
+8. 確認視窗按 DELETE
+
+![Nexus：瀏覽 dockerhub-proxy](./img/nexus-13-24-a-nexus.png)
+
+*畫面：Nexus：瀏覽 dockerhub-proxy*
+
+![Nexus 有 httpd 的快取](./img/nexus-13-24-b-nexus-tree.png)
+
+*畫面：Nexus 有 httpd 的快取*
+
+![Harbor：開啟專案 dockerhub](./img/nexus-13-24-c-harbor.png)
+
+*畫面：Harbor：開啟專案 dockerhub*
+
+![勾選 Harbor 上的 dockerhub/library/httpd](./img/nexus-13-24-d-harbor-select.png)
+
+*畫面：勾選 Harbor 上的 dockerhub/library/httpd*
+
+![確認刪除 dockerhub/library/httpd](./img/nexus-13-24-d-harbor-confirm.png)
+
+*畫面：確認刪除 dockerhub/library/httpd*
+
+## 25. 白名單外、只有 Nexus 有快取：not found
+
+
+📍 **執行位置**：client（10.0.0.4），帳號 pulltest
+
 
 ```bash
-! pull redhat/ubi10:latest && grep -q "not found" <<<"$OUT" \
-  && echo "PASS: redhat/ubi10:latest is not allowed: not found"
+podman rmi harbor.example.internal/dockerhub/library/httpd:2.4-alpine
+podman pull harbor.example.internal/dockerhub/library/httpd:2.4-alpine 2>&1 | grep "not found"
 ```
 
-## 17. 白名單外的其他 image：redhat/ubi9 被擋
+- 測試留下的 nginx、httpd 快取不會再被使用，依 Harbor 與 Nexus 的保留政策自動清除
+
+## 26. 只允許單一 tag：redhat/ubi10:10.3 拉得到
+
+
+📍 **執行位置**：client（10.0.0.4），帳號 pulltest
+
 
 ```bash
-! pull redhat/ubi9:9.9 && grep -q "not found" <<<"$OUT" \
-  && echo "PASS: redhat/ubi9 is not allowed: not found"
+podman pull harbor.example.internal/dockerhub/redhat/ubi10:10.3
+podman run --rm harbor.example.internal/dockerhub/redhat/ubi10:10.3 cat /etc/redhat-release
 ```
 
-## 18. 省略 library/ 的寫法也拉得到
+## 27. 只允許單一 tag：同一個 image 的其他 tag 被擋
+
+
+📍 **執行位置**：client（10.0.0.4），帳號 pulltest
+
 
 ```bash
-pull alpine:3.21 && echo "PASS: alpine:3.21 without library/ pulls"
+podman pull harbor.example.internal/dockerhub/redhat/ubi10:latest 2>&1 | grep "not found"
 ```
 
-## 19. 白名單內但 tag 不存在：也是 not found
+## 28. 白名單外的其他 image 被擋
+
+
+📍 **執行位置**：client（10.0.0.4），帳號 pulltest
+
 
 ```bash
-! pull library/alpine:0.0-nonexistent && grep -q "not found" <<<"$OUT" \
-  && echo "PASS: a nonexistent tag also gives not found; check the tag on Docker Hub before suspecting the allowlist"
+podman pull harbor.example.internal/dockerhub/redhat/ubi9:9.9 2>&1 | grep "not found"
 ```
 
-## 20. 以 digest 拉取允許的 tag：拉得到
+## 29. 省略 library/ 的寫法也拉得到
+
+
+📍 **執行位置**：client（10.0.0.4），帳號 pulltest
+
 
 ```bash
-D103=$(curl -s https://hub.docker.com/v2/repositories/redhat/ubi10/tags/10.3 | jq -r .digest)
-pull redhat/ubi10@$D103 && echo "PASS: redhat/ubi10@<digest of 10.3> pulls"
+podman pull harbor.example.internal/dockerhub/alpine:3.21
 ```
 
-## 21. 已知限制：知道其他版本的 digest 時，同一個 image 的其他版本也拉得到
+- Docker Hub 官方 image 的 `library/` 可以省略；白名單的 `(library/)?` 涵蓋兩種寫法
+
+## 30. 白名單內但 tag 不存在：也是 not found
+
+
+📍 **執行位置**：client（10.0.0.4），帳號 pulltest
+
 
 ```bash
-D102=$(curl -s https://hub.docker.com/v2/repositories/redhat/ubi10/tags/10.2 | jq -r .digest)
-pull redhat/ubi10@$D102 && echo "PASS: known limitation confirmed: redhat/ubi10@<digest of 10.2> pulls"
+podman pull harbor.example.internal/dockerhub/library/alpine:0.0-nonexistent 2>&1 | grep "not found"
+```
+
+- 訊息是 resource not found: ... tag 0.0-nonexistent not found，和被白名單擋下的 repository ... not found 不同
+- 使用者回報 not found 時，先到 Docker Hub 確認 tag 存在，再檢查白名單
+
+## 31. 以 digest 拉取允許的 tag：拉得到
+
+
+📍 **執行位置**：client（10.0.0.4），帳號 pulltest
+
+
+```bash
+D=$(curl -s https://hub.docker.com/v2/repositories/redhat/ubi10/tags/10.3 | grep -o 'sha256:[0-9a-f]*' | tail -n 1)
+podman pull harbor.example.internal/dockerhub/redhat/ubi10@$D
+```
+
+- `D`：Docker Hub 上 redhat/ubi10:10.3 的 digest；Docker Hub 回應中最後一個 sha256 是整個 tag 的 digest
+
+## 32. 已知限制：知道其他版本的 digest 時，同一個 image 的其他版本也拉得到
+
+
+📍 **執行位置**：client（10.0.0.4），帳號 pulltest
+
+
+```bash
+D=$(curl -s https://hub.docker.com/v2/repositories/redhat/ubi10/tags/10.2 | grep -o 'sha256:[0-9a-f]*' | tail -n 1)
+podman pull harbor.example.internal/dockerhub/redhat/ubi10@$D
 ```
 
 - 白名單必須放行 `manifests/sha256:...`，拉取多平台 image 才會成功；Routing Rule 只看路徑，分不出 digest 屬於哪個 tag
 - 需要嚴格限制版本時，改用 Harbor 一般專案，由管理員複製允許的 image
 
-## 22. 清除 client 帳號，讓 10.0.0.4 回到原狀
+## 33. 刪除測試帳號 pulltest，讓 client 回到原狀
+
+
+📍 **執行位置**：client（10.0.0.4），有 sudo 權限的管理帳號
+
 
 ```bash
-C podman logout harbor.example.internal
-ssh -n 10.0.0.4 'sudo loginctl disable-linger pulltest; sudo pkill -u pulltest; sleep 3; sudo userdel -r pulltest 2>/dev/null
-! id pulltest 2>/dev/null && [ ! -d /home/pulltest ] && echo "PASS: pulltest and its home directory are removed from the client"'
+sudo loginctl disable-linger pulltest
+sudo loginctl terminate-user pulltest
+sleep 5
+sudo userdel -r pulltest
 ```
 
-- 白名單已在第 14 步還原；Harbor 與 Nexus 的快取依各自的保留政策清除
+- `disable-linger`：關閉第 1 步開啟的 user session 常駐
+- `terminate-user`：結束 pulltest 還在執行的程式（例如 podman 的背景程式），否則 userdel 會失敗；程式在背景結束，所以等 5 秒
+- `userdel -r`：連同家目錄（Root CA、登入資訊、robot 密碼、image）一起刪除

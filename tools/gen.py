@@ -89,6 +89,9 @@ def render_desc(lines):
         flush()
         d = raw.strip()
         m = re.match(r"^步驟(\d+)：(.*)$", d)
+        if d.startswith("執行位置："):
+            out.append("\n📍 **執行位置**：" + md_inline(d[len("執行位置："):]) + "\n")
+            continue
         out.append(f"{m.group(1)}. {ui_step(m.group(2))}" if m else "\n" + md_inline(d) + "\n")
     flush()
     return "\n".join(out) + "\n"
@@ -154,10 +157,12 @@ def step_page(path, chapter, pos, comp_title, local):
     title = re.sub(r"^附錄 [A-Z]\s*", "", title)
     out = [f"---\ntitle: \"{label} {title}\"\nsidebar_position: {pos}\n---\n",
            f"# {label}　{md_escape(title)}\n",
+           (f":::info 執行位置\n本章混合網頁操作與指令，每一步開頭的「執行位置」標出在哪台主機、用哪個帳號或在瀏覽器操作。"
+            f"網頁步驟的編號對應截圖上的紅框「步驟N」；整章依序實際執行並錄影存證（`{m['run']}`），指令與本頁相同。\n:::\n" if m.get("run") else
            f":::info 執行位置\n主機 `{m.get('host','')}`，身分 `{m.get('user','')}`。"
            + (f"本章以網頁操作。編號步驟對應截圖上的紅框「步驟N」；截圖來自驗證時以無頭瀏覽器實際照本章步驟點選建立的錄影存證（`{m['ui']}`），"
               f"最後一步的指令與錄影執行的指令檔相同（`{path.parent.parent.name}/steps/{path.name}`）。\n:::\n" if m.get("ui") else
-              f"本頁指令與 {comp_title} 驗證時錄影執行的指令檔相同（`{path.parent.parent.name}/steps/{path.name}`）。\n:::\n")
+              f"本頁指令與 {comp_title} 驗證時錄影執行的指令檔相同（`{path.parent.parent.name}/steps/{path.name}`）。\n:::\n"))
            # 公開版已把內部名稱換成範例值，照抄會找不到檔案或主機
            + ":::caution 範例值\n本頁的主機名稱、IP，以及含內部名稱的檔名（例如 `example.internal`、`10.0.0.x`、`internal-root-ca.crt`）"
              "都是替換過的範例值。照做時請換成你環境的實際值，並在「執行位置」指定的主機上執行。\n:::\n"]
