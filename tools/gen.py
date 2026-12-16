@@ -147,6 +147,14 @@ def load_shots():
 
 SHOTS = load_shots()
 
+def summary(t):
+    """章首的「#= 」區塊是驗證結果統計：第一行「驗證結果：…」當標題後的粗體摘要，其餘是 Markdown 原文（表格）"""
+    lines = [re.sub(r"^#= ?", "", l) for l in t.splitlines() if l.startswith("#=")]
+    if not lines:
+        return ""
+    head = re.sub(r"^驗證結果：", "", lines[0])
+    return "\n:::tip 驗證結果\n**" + head + "**\n" + "\n".join(lines[1:]) + "\n:::\n"
+
 def step_page(path, chapter, pos, comp_title, local):
     t = path.read_text(encoding="utf-8")
     m = meta(t.splitlines())
@@ -156,7 +164,7 @@ def step_page(path, chapter, pos, comp_title, local):
     label = f"第 {chapter} 章" if chapter.isdigit() else f"附錄 {chapter}"
     title = re.sub(r"^附錄 [A-Z]\s*", "", title)
     out = [f"---\ntitle: \"{label} {title}\"\nsidebar_position: {pos}\n---\n",
-           f"# {label}　{md_escape(title)}\n",
+           f"# {label}　{md_escape(title)}\n" + summary(t),
            (f":::info 執行位置\n本章混合網頁操作與指令，每一步開頭的「執行位置」標出在哪台主機、用哪個帳號或在瀏覽器操作。"
             f"網頁步驟的編號對應截圖上的紅框「步驟N」；整章依序實際執行並錄影存證（`{m['run']}`），指令與本頁相同。\n:::\n" if m.get("run") else
            f":::info 執行位置\n主機 `{m.get('host','')}`，身分 `{m.get('user','')}`。"
