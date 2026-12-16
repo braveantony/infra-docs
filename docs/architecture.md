@@ -67,10 +67,13 @@ Harbor 所在的容器網路被防火牆限制：只能連到 Nexus 的 443 埠�
 
 ```mermaid
 flowchart LR
-  client["Client"] -- "pull" --> harbor["Harbor<br/>Proxy Cache"]
-  subgraph N["Nexus"]
-    rule{"Routing Rule"} -- "在白名單" --> nexus["Proxy Repository"]
+  subgraph H["Harbor"]
+    harbor["專案<br/>類型：Proxy Cache"]
   end
+  subgraph N["Nexus"]
+    rule{"Routing Rule"} -- "在白名單" --> nexus["儲存庫<br/>類型：Proxy"]
+  end
+  client["Client"] -- "pull" --> harbor
   harbor -- "pull" --> rule
   rule -- "不在白名單" --> deny["拒絕"]
   nexus -- "pull" --> hub[("Docker Hub")]
@@ -78,8 +81,10 @@ flowchart LR
 
 **名詞**
 
-- **Proxy Cache**：Harbor 官方功能。這種專案不放自己上傳的映像檔，而是代替使用者去外部 registry 拉取，並留一份副本。
-- **Proxy Repository**：Nexus 官方功能，作用相同：代替別人去外部下載，並留一份副本。
+- **專案**：Harbor 存放映像檔的單位。預設是一般專案，放使用者自己推送的映像檔。
+- **Proxy Cache**：Harbor 專案的另一種類型，建立專案時要特別開啟。這種專案不放自己推送的映像檔，而是代替使用者去外部 registry 拉取，並留一份副本。
+- **儲存庫**：Nexus 存放檔案的單位，建立時要選類型：Hosted（放自己上傳的檔案）、Proxy、Group（合併多個儲存庫）。
+- **Proxy**：Nexus 儲存庫的類型之一，作用和 Proxy Cache 相同：代替別人去外部下載，並留一份副本。
 - **Routing Rule**：Nexus 官方功能，用規則決定哪些下載要求可以通過。這裡設成白名單，只有管理員列出的映像檔可以下載。
 - **registry**：存放容器映像檔的伺服器，例如 Docker Hub。
 
@@ -95,7 +100,13 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  trivy["Harbor<br/>Trivy"] -- "下載漏洞資料庫" --> nexus["Nexus<br/>Proxy Repository"]
+  subgraph H["Harbor"]
+    trivy["Trivy"]
+  end
+  subgraph N["Nexus"]
+    nexus["儲存庫<br/>類型：Proxy"]
+  end
+  trivy -- "下載漏洞資料庫" --> nexus
   nexus -- "下載" --> ghcr[("GitHub Container Registry")]
 ```
 
@@ -107,7 +118,7 @@ flowchart LR
 **流程**
 
 1. Harbor 每次掃描前，Trivy 先檢查漏洞資料庫是否過期；沒過期就直接掃描。
-2. 過期時，向 Nexus 下載新版。這個 Proxy Repository 開放不用帳號即可讀取，只能讀它，不能讀 Nexus 的其他內容。
+2. 過期時，向 Nexus 下載新版。這個 Proxy 類型的儲存庫開放不用帳號即可讀取，只能讀它，不能讀 Nexus 的其他內容。
 3. Nexus 沒有新版時，向 GitHub Container Registry 下載並留一份副本。
 
 ### 各主機的對外開放與連出
@@ -150,21 +161,20 @@ Example Internal CA Root CA（10 年，私鑰只在 CA 主機）
 ```mermaid
 sequenceDiagram
   participant C as Client
-  participant H as Harbor（Proxy Cache）
-  participant N as Nexus（Proxy Repository）
+  participant H as Harbor（Proxy Cache 專案）
+  participant N as Nexus（Proxy 儲存庫）
   participant D as Docker Hub
   C->>H: pull 映像檔
-  alt Harbor 有副本
-    H-->>C: 回傳
-  else Harbor 沒有副本
-    H->>N: pull
-    alt Nexus 有副本
-      N-->>H: 回傳
-    else Nexus 沒有副本
+  H->>N: 確認映像檔（每次都問）
+  alt 不在白名單
+    N-->>H: 拒絕
+    H-->>C: not found
+  else 在白名單
+    opt Nexus 沒有副本
       N->>D: pull
       D-->>N: 回傳，Nexus 留副本
-      N-->>H: 回傳
     end
+    N-->>H: 回傳
     H-->>C: 回傳，Harbor 留副本並掃描弱點
   end
 ```
@@ -172,9 +182,9 @@ sequenceDiagram
 **流程**
 
 1. Client 向 Harbor 拉取映像檔。
-2. Harbor 有副本就直接回傳。
-3. 沒有時，Harbor 向 Nexus 要；Nexus 也沒有時，Nexus 向 Docker Hub 下載。
-4. 映像檔原路回傳，Nexus 與 Harbor 各留一份副本。Harbor 同時用 Trivy 掃描弱點。
+2. Harbor 每次都先向 Nexus 確認，Nexus 用白名單判斷。
+3. 不在白名單：Nexus 拒絕，Client 看到 `not found`。
+4. 在白名單：Nexus 沒有副本時向 Docker Hub 下載。映像檔原路回傳，Nexus 與 Harbor 各留一份副本，Harbor 已有副本就直接用。Harbor 同時用 Trivy 掃描弱點。
 5. 副本不會無限增加：Nexus 刪除 90 天沒人下載的，Harbor 刪除 14 天沒人拉取的。
 
 **兩層快取的好處**：
