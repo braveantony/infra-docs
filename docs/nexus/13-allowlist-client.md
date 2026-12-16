@@ -24,15 +24,26 @@ sidebar_position: 13
 
 其他情境
 
-- ⛔ 沒有登入：unauthorized（第 3 步）
-- ✅ 白名單加入 nginx、httpd 後：立即拉得到（第 19 步）
-- ✅ 只允許 ubi10:10.3，拉 10.3：拉得到，可以執行（第 26 步）
-- ⛔ 只允許 ubi10:10.3，拉 latest：被擋（第 27 步）
-- ⛔ 白名單外的 ubi9：被擋（第 28 步）
-- ✅ 省略 library/ 的寫法：拉得到（第 29 步）
-- ⛔ 白名單內但 tag 不存在：not found（第 30 步）
-- ✅ 以 digest 拉 10.3：拉得到（第 31 步）
-- ⚠️ 以 digest 拉 10.2：拉得到，這是已知限制（第 32 步）
+- ⛔ 沒有登入 Harbor 就拉取 alpine:3.21：Harbor 回 unauthorized（第 3 步）
+  - dockerhub 是不公開的 Proxy Cache 專案，必須先用 robot 帳號登入才能拉取
+- ✅ 把 nginx、httpd 加進白名單後，馬上拉取 nginx:1.27-alpine 與 httpd:2.4-alpine：都拉得到（第 19 步）
+  - 白名單改完立即生效，不用重啟 Nexus 或 Harbor
+- ✅ 拉取 redhat/ubi10:10.3：拉得到，也能執行（第 26 步）
+  - 白名單對 redhat/ubi10 只允許 10.3 這一個 tag
+- ⛔ 拉取同一個 image 的其他 tag redhat/ubi10:latest：not found（第 27 步）
+  - latest 不是允許的 tag，所以被擋
+- ⛔ 拉取從未加入白名單的 redhat/ubi9:9.9：not found（第 28 步）
+- ✅ 拉取 dockerhub/alpine:3.21，路徑少寫 library/：拉得到（第 29 步）
+  - Docker Hub 的官方 image 放在 library/ 底下，平常可以省略不寫；白名單兩種寫法都允許
+- ⛔ 拉取 alpine 一個不存在的 tag 0.0-nonexistent：not found（第 30 步）
+  - alpine 在白名單內，失敗是因為 Docker Hub 上沒有這個 tag
+  - 錯誤訊息是 resource not found: ... tag 0.0-nonexistent not found，和被白名單擋下的 repository ... not found 不同
+- ✅ 先向 Docker Hub 查出 ubi10:10.3 的 digest，再用 digest 拉取：拉得到（第 31 步）
+  - digest 是 image 內容的 sha256 編號；用 digest 拉取，拿到的內容一定和查詢時相同
+- ⚠️ 用同樣方法查出 ubi10:10.2 的 digest 再拉取：也拉得到，這是已知限制（第 32 步）
+  - 拉取多平台 image 時，client 會再用 digest 取得各平台的內容，所以白名單必須允許所有 digest
+  - 白名單只看網址，分不出某個 digest 屬於哪個 tag，所以知道 digest 就能拉到 10.3 以外的版本
+  - 照 tag 拉取 10.2 仍然會被擋；需要嚴格限制版本時，改用 Harbor 一般專案，由管理員複製允許的 image
 
 結論：白名單外的 image 一律被擋，與 Harbor、Nexus 有沒有快取無關；白名單的增減立即生效。
 唯一的漏洞是第 32 步：知道其他版本的 digest 就能繞過單一 tag 的限制。
