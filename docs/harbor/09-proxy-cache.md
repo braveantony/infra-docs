@@ -40,7 +40,7 @@ docker exec harbor-core curl -sS -o /dev/null -w \
 ## 3. 以 admin 登入 Harbor 網頁
 
 
-用瀏覽器開啟 https://harbor.example.internal。
+用瀏覽器開啟 `https://harbor.example.internal`。
 
 1. Username 輸入 admin
 2. Password 輸入 admin 密碼（第 5 章產生，存在 /etc/harbor/secrets/admin-password）
@@ -60,7 +60,7 @@ Endpoint「nexus-dockerhub」：類型 Docker Registry，網址為 Nexus 的 Doc
 3. Provider 選 Docker Registry
 4. Name 輸入 nexus-dockerhub
 5. Description 輸入 Docker Hub via Nexus (10.0.0.72)
-6. Endpoint URL 輸入 https://dockerhub.nexus.example.internal
+6. Endpoint URL 輸入 `https://dockerhub.nexus.example.internal`
 7. Access ID 輸入 harbor-pull
 8. Access Secret 輸入 harbor-pull 的密碼（Nexus 第 10 章第 5 步設定，存在 Nexus 主機的 podman secret nexus-harbor-pull）
 9. Verify Remote Cert 保持勾選（Harbor 已信任內部 Root CA）

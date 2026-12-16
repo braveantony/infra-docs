@@ -89,7 +89,7 @@ def render_desc(lines):
         flush()
         d = raw.strip()
         m = re.match(r"^步驟(\d+)：(.*)$", d)
-        out.append(f"{m.group(1)}. {md_escape(m.group(2))}" if m else "\n" + md_escape(d) + "\n")
+        out.append(f"{m.group(1)}. {md_inline(m.group(2))}" if m else "\n" + md_inline(d) + "\n")
     flush()
     return "\n".join(out) + "\n"
 
