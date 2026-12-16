@@ -51,3 +51,5 @@ sidebar_position: 40
 | Nexus Repository | v10-move-dockerhub-secret.sh | 修正：把操作者誤建在 ops 的 Docker Hub token secret 搬到 nexus 帳號（內容經管線傳遞、不顯示），並刪除 ops 的副本 | 10.0.0.72 | ops |
 | Nexus Repository | v11-remove-docker-proxy.sh | 刪除第 10 章建立的 Docker Hub proxy 設定（儲存庫、harbor-pull 帳號與角色、清除政策、nexus-harbor-pull secret），以便照網頁步驟從頭重建驗證 | 10.0.0.72 | nexus |
 | Nexus Repository | v12-pod-restart.sh | 驗證：Pod 異常結束後服務自動重啟 | 10.0.0.72 | nexus |
+| Nexus Repository | v13a-allowlist-before.sh | 驗證前置：套用白名單前，Client 經 Harbor 拉取 nginx，讓 Harbor 留有快取 | local | ops |
+| Nexus Repository | v13b-allowlist-client.sh | 驗證：套用白名單後，Client 經 Harbor 只拉得到白名單內的映像檔 | local | ops |

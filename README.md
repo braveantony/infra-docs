@@ -1,6 +1,6 @@
 # infra-docs
 
-Step CA + Harbor + Nexus 建置手冊的 Docusaurus 網站，發布於 GitHub Pages。
+Step CA + Harbor + Nexus 建置與維運手冊的 Docusaurus 網站，發布於 GitHub Pages。
 
 - `docs/intro.md`、`architecture.md`、`sop.md`、`checklists.md`：手寫頁面，分別依照 anthropics/knowledge-work-plugins 的
   `engineering/documentation`、`engineering/system-design`、`operations/process-doc`、`engineering/deploy-checklist` 技能撰寫。

@@ -3,7 +3,7 @@ const {themes: prismThemes} = require('prism-react-renderer');
 
 /** @type {import('@docusaurus/types').Config} */
 module.exports = {
-  title: '內部平台建置手冊',
+  title: '內部平台建置與維運手冊',
   tagline: 'Step CA + Harbor + Nexus：自動續簽憑證、離線弱點掃描、Docker Hub 快取',
   url: 'https://braveantony.github.io',
   baseUrl: '/infra-docs/',
@@ -24,7 +24,7 @@ module.exports = {
   ],
   themeConfig: /** @type {import('@docusaurus/preset-classic').ThemeConfig} */ ({
     navbar: {
-      title: '內部平台建置手冊',
+      title: '內部平台建置與維運手冊',
       items: [
         {type: 'doc', docId: 'architecture', label: '架構', position: 'left'},
         {type: 'doc', docId: 'sop', label: '建置 SOP', position: 'left'},

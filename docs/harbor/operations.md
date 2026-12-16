@@ -1,6 +1,6 @@
 ---
 title: "Harbor 維運與疑難排解"
-source_sha256: 4eadf0b9e7f5
+source_sha256: 185a29c4eb13
 sidebar_position: 99
 ---
 
@@ -139,6 +139,7 @@ Harbor API 提供的 Root CA 是 `/var/lib/harbor/ca_download/ca.crt` 這份複�
 ### client 的 robot 帳號
 
 - `robot$dockerhub+client-pull` 只能從 `dockerhub` 專案拉取，365 天後到期。
+- 可拉取的映像檔由 Nexus 白名單決定，見 Nexus 第 12 章。
 - 到期前或密碼疑似外洩時，重跑第 10 章換發新密碼，client 再重做第 11 章第 3 步登入。
 - 要給其他 client 不同帳號，把第 10 章的 `"name"` 換成別的名稱。
 
@@ -166,6 +167,13 @@ Harbor API 提供的 Root CA 是 `/var/lib/harbor/ca_download/ca.crt` 這份複�
 | `v10-proxy-cache.sh` | client 經 Harbor 拉取 Docker Hub 映像檔，Harbor 與 Nexus 都有快取；斷網、配額、保留政策、GC 都符合預期 |
 
 ## 附錄 E　疑難排解
+
+### 拉取 Docker Hub 映像檔出現 not found
+
+錯誤訊息：`unknown: repository dockerhub/<映像檔> not found` 或 `artifact dockerhub/<映像檔>:<tag> not found`，但 Docker Hub 上確實有這個映像檔。
+
+- **原因**：映像檔或 tag 不在 Nexus 白名單（Nexus 第 12 章）。Nexus 回 403，Harbor 轉成 not found。
+- **處理**：請 Nexus 管理員把映像檔加入白名單（Nexus 第 12 章或附錄 F），加入後立即可以拉取。
 
 ### 掃描失敗：429 Too Many Requests
 

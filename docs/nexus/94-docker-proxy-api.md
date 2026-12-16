@@ -1,6 +1,6 @@
 ---
 title: "附錄 E 以 API 建立 Docker Hub proxy 設定"
-sidebar_position: 16
+sidebar_position: 17
 ---
 
 # 附錄 E　以 API 建立 Docker Hub proxy 設定

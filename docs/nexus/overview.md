@@ -1,6 +1,6 @@
 ---
 title: "Nexus Repository 總覽"
-source_sha256: 75d9b0f350ca
+source_sha256: 006656847aed
 sidebar_position: 0
 ---
 
@@ -44,7 +44,7 @@ flowchart TB
 |---|---|
 | 主機 | 10.0.0.72，RHEL 9.9，SELinux enforcing |
 | 網址 | `https://nexus.example.internal` |
-| Docker Hub 代理 | `https://dockerhub.nexus.example.internal`，見第 10 章 |
+| Docker Hub 代理 | `https://dockerhub.nexus.example.internal`，見第 10 章；只提供白名單內的映像檔，見第 12 章 |
 | Trivy 資料庫代理 | 儲存庫 `ghcr-proxy`，唯一開放匿名讀取，見第 11 章 |
 | 執行方式 | rootless Podman，系統帳號 `nexus`，Quadlet 產生 `nexus.service` |
 | 憑證 | Step CA 簽發，效期 720h，到 2/3 時自動續簽 |
