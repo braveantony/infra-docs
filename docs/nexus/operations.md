@@ -1,6 +1,6 @@
 ---
 title: "Nexus Repository 維運與疑難排解"
-source_sha256: 02af8d1c2944
+source_sha256: 8be3ba4694a1
 sidebar_position: 99
 ---
 
@@ -102,6 +102,14 @@ curl --cacert root_ca.crt -u <帳號> -O \
 1. Security → Users → harbor-pull → Change password。
 2. 依第 10 章第 5 步的步驟13 重建 podman secret `nexus-harbor-pull`。
 3. 在 Harbor 主機重跑 Harbor 第 9 章，更新帳密並 ping。
+
+### Docker Hub 白名單
+
+- `dockerhub-proxy` 套用 Routing Rule `dockerhub-allowlist`，只允許 alpine、busybox 與 `redhat/ubi10:10.3`，見第 12 章。
+- **新增或移除映像檔**：Repository → Routing Rules → `dockerhub-allowlist`，增刪 Matcher 後按 Save；或修改附錄 F 第 2 步的 matchers 再執行附錄 F。立即生效，不需重啟。
+- 移出白名單的映像檔，Harbor 仍留著副本，但不再提供給 client。
+- 只允許單一 tag 時，client 仍可用 digest（`@sha256:...`）拉取同一個映像檔的其他版本。
+- **停用**：`dockerhub-proxy` 的 Routing Rule 改選 None 後按 Save。
 
 ### Trivy 資料庫 proxy
 

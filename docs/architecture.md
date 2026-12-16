@@ -68,7 +68,9 @@ Harbor 所在的容器網路被防火牆限制：只能連到 Nexus 的 443 埠�
 ```mermaid
 flowchart LR
   client["Client"] -- "pull" --> harbor["Harbor<br/>Proxy Cache"]
-  harbor -- "pull" --> nexus["Nexus<br/>Proxy Repository"]
+  harbor -- "pull" --> rule{"Nexus<br/>Routing Rule"}
+  rule -- "在白名單" --> nexus["Nexus<br/>Proxy Repository"]
+  rule -- "不在白名單" --> deny["拒絕"]
   nexus -- "pull" --> hub[("Docker Hub")]
 ```
 
@@ -76,14 +78,16 @@ flowchart LR
 
 - **Proxy Cache**：Harbor 官方功能。這種專案不放自己上傳的映像檔，而是代替使用者去外部 registry 拉取，並留一份副本。
 - **Proxy Repository**：Nexus 官方功能，作用相同：代替別人去外部下載，並留一份副本。
+- **Routing Rule**：Nexus 官方功能，用規則決定哪些下載要求可以通過。這裡設成白名單，只有管理員列出的映像檔可以下載。
 - **registry**：存放容器映像檔的伺服器，例如 Docker Hub。
 
 **流程**
 
 1. Client 向 Harbor 拉取映像檔，例如 `harbor.example.internal/dockerhub/library/alpine:3.21`。
-2. Harbor 有副本就直接回傳；沒有就向 Nexus 要。
-3. Nexus 有副本就直接回傳；沒有就用 Docker Hub 帳號向 Docker Hub 下載。
-4. 映像檔原路回傳。Nexus 與 Harbor 各留一份副本，下次不必再向外下載。
+2. Harbor 每次都先向 Nexus 確認這個映像檔，就算自己已有副本也一樣。
+3. Nexus 用 Routing Rule 比對白名單。不在白名單就拒絕，Client 會看到 `not found`；Harbor 已有的副本也不會提供。
+4. 在白名單內：Nexus 有副本就直接回傳，沒有就用 Docker Hub 帳號向 Docker Hub 下載。
+5. 映像檔原路回傳。Nexus 與 Harbor 各留一份副本，下次不必再向外下載。
 
 ### Trivy 漏洞資料庫更新
 

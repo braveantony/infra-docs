@@ -24,7 +24,8 @@ IMG=$R/dockerhub/library/alpine:3.21
 - `R`：Harbor 的主機名稱
 - `IMG`：對應 Docker Hub 的 `docker.io/library/alpine:3.21`，寫法是 `<Harbor>/dockerhub/<Docker Hub 上的路徑>`
 - `library/`：官方映像檔的路徑前綴，`docker pull alpine` 會自動補上，經 Harbor 拉取時要自己寫
-- 非官方映像檔照原路徑，例如 `grafana/grafana:11.4.0` 寫成 `$R/dockerhub/grafana/grafana:11.4.0`
+- 非官方映像檔照原路徑，例如 `redhat/ubi10:10.3` 寫成 `$R/dockerhub/redhat/ubi10:10.3`
+- 只拉得到 Nexus 白名單內的映像檔（Nexus 手冊第 12 章），其他會出現 not found
 
 ## 2. 從 Harbor 下載內部 Root CA，核對指紋後設為信任
 

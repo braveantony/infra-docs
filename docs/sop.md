@@ -13,7 +13,7 @@ sidebar_position: 3
 
 - 憑證會自動續簽；
 - Harbor 處於離線狀態，但仍能掃描映像檔；
-- 用戶端可以經由 Nexus 取得 Docker Hub 的映像檔。
+- 用戶端可以經由 Nexus 取得 Docker Hub 的映像檔，但只限管理員允許的映像檔。
 
 ## 範圍
 
@@ -39,6 +39,7 @@ sidebar_position: 3
 | 建立 Docker Hub token | Docker Hub 帳號持有人 | 平台負責人 | 資安負責人 | 平台管理員 |
 | 設定 proxy cache | 平台管理員 | 平台負責人 | 資安負責人（對外連線） | 開發團隊 |
 | 更新 Trivy 資料庫 | 平台管理員 | 資安負責人 | | 開發團隊 |
+| 維護 Docker Hub 白名單 | 平台管理員 | 資安負責人 | 開發團隊（需要的映像檔） | 開發團隊 |
 | 備份還原演練 | 平台管理員 | 平台負責人 | | 資安負責人 |
 
 ## 流程
@@ -55,8 +56,10 @@ flowchart TD
   nproxy --> hproxy
   hproxy --> client[步驟 7 Harbor 第 10–11 章]
   nproxy --> trivy[步驟 8 Nexus 第 11 章<br/>Harbor 第 12 章]
-  client --> verify[步驟 9 驗證]
+  nproxy --> allow[步驟 9 Nexus 第 12 章]
+  client --> verify[步驟 10 驗證]
   trivy --> verify
+  allow --> verify
 ```
 
 ## 詳細步驟
@@ -192,7 +195,21 @@ flowchart TD
 
 - **產出**：Nexus 的 `ghcr-proxy` 只開放這一個儲存庫匿名讀取；Harbor 的 Trivy 在資料庫過期後，下一次掃描前自動經 Nexus 下載新版。
 
-### 步驟 9：驗證
+### 步驟 9：限制可拉取的 Docker Hub 映像檔
+
+- **誰**：平台管理員；開發團隊提出需要的映像檔，資安負責人核准
+- **前提**：步驟 5 完成。
+- **目錄**：Nexus Repository
+
+<!-- chapters:nexus:12-12 -->
+
+- [第 12 章 限制可拉取的 Docker Hub 映像檔](nexus/12-allowlist.md)
+
+<!-- end chapters -->
+
+- **產出**：Nexus 的白名單 `dockerhub-allowlist` 套用到 Docker Hub proxy，client 經 Harbor 只拉得到白名單內的映像檔，其他會看到 `not found`。日後增減映像檔見 [Nexus 維運](nexus/operations.md)。
+
+### 步驟 10：驗證
 
 - **誰**：平台管理員
 - **怎麼做**：
@@ -230,6 +247,7 @@ flowchart TD
   - [附錄 C 備份](nexus/92-backup.md)
   - [附錄 D 從備份還原](nexus/93-restore.md)
   - [附錄 E 以 API 建立 Docker Hub proxy 設定](nexus/94-docker-proxy-api.md)
+  - [附錄 F 以 API 設定 Docker Hub 白名單](nexus/95-allowlist-api.md)
   - [Nexus Repository 維運與疑難排解](nexus/operations.md)
 
 <!-- end chapters -->
