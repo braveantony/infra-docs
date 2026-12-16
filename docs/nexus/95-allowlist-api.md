@@ -1,6 +1,6 @@
 ---
 title: "附錄 F 以 API 設定 Docker Hub 白名單"
-sidebar_position: 18
+sidebar_position: 19
 ---
 
 # 附錄 F　以 API 設定 Docker Hub 白名單

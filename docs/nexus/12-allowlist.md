@@ -106,31 +106,21 @@ Docker Hub token 不用重新輸入，儲存時保持不變。
 
 *畫面：dockerhub-proxy 套用白名單*
 
-## 4. 驗證白名單：允許的 image 拿得到，其他的一律拒絕
+## 4. 確認白名單內容，並已套用到 dockerhub-proxy
 
 ```bash
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
-U=https://nexus.example.internal
+U=https://nexus.example.internal/service/rest/v1
 A() {
   curl -s \
     -K <(printf 'user = "admin:%s"\n' "$(podman secret inspect --showsecret --format '{{.SecretData}}' nexus-admin | sed -n 's/^  password: //p' | base64 -d)") \
     --cacert ~/root_ca.crt "$@"
 }
-A $U/service/rest/v1/routing-rules/dockerhub-allowlist | jq -c '{mode, matchers}'
-A $U/service/rest/v1/repositories/docker/proxy/dockerhub-proxy | jq -c '{routingRuleName}'
-M() {
-  curl -s -I \
-    -K <(printf 'user = "harbor-pull:%s"\n' "$(podman secret inspect --showsecret --format '{{.SecretData}}' nexus-harbor-pull | sed -n 's/^  password: //p' | base64 -d)") \
-    --cacert ~/root_ca.crt -o /dev/null -w "%{http_code}  $1:$2\n" \
-    -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' \
-    https://dockerhub.nexus.example.internal/v2/$1/manifests/$2
-}
-R=$(M library/alpine 3.21; M alpine 3.21; M library/busybox 1.36.1; M redhat/ubi10 10.3; M redhat/ubi10 latest; M redhat/ubi10 10.2; M library/nginx 1.27-alpine)
-echo "$R"
-[ "$(awk '{print $1}' <<<"$R" | tr '\n' ' ')" = "200 200 200 200 403 403 403 " ] \
-  && echo "PASS: allowlist lets alpine, busybox and ubi10:10.3 through and blocks the rest"
+A $U/routing-rules/dockerhub-allowlist | jq -c '{mode, matchers}'
+A $U/repositories/docker/proxy/dockerhub-proxy | jq -c '{routingRuleName}'
+[ "$(A $U/routing-rules/dockerhub-allowlist | jq -r '.mode + " " + (.matchers | length | tostring)')" = "ALLOW 5" ] \
+  && [ "$(A $U/repositories/docker/proxy/dockerhub-proxy | jq -r .routingRuleName)" = dockerhub-allowlist ] \
+  && echo "PASS: dockerhub-allowlist (ALLOW, 5 matchers) is attached to dockerhub-proxy"
 ```
 
-- `M <image> <tag>`：以 Harbor 使用的 harbor-pull 帳號查詢 manifest，只看 HTTP 狀態碼
-- 200：白名單允許；403：被白名單擋下，經 Harbor 拉取時 Client 看到的是 not found
-- `redhat/ubi10:latest` 與 `10.2` 是對照組：同一個 image，tag 不在白名單就拿不到
+- 實際拉取的驗證在第 13 章：在乾淨的 client 逐一測試各種快取狀態與白名單情境

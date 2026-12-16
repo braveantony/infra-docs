@@ -1,6 +1,6 @@
 ---
 title: "Harbor 維運與疑難排解"
-source_sha256: bc19317d3542
+source_sha256: 5047c2d2b9ff
 sidebar_position: 99
 ---
 
@@ -173,7 +173,7 @@ Harbor API 提供的 Root CA 是 `/var/lib/harbor/ca_download/ca.crt` 這份複�
 錯誤訊息：`unknown: repository dockerhub/<image> not found` 或 `artifact dockerhub/<image>:<tag> not found`，但 Docker Hub 上確實有這個 image。
 
 - **原因**：image 或 tag 不在 Nexus 白名單（Nexus 第 12 章）。Nexus 回 403，Harbor 轉成 not found。
-- **處理**：請 Nexus 管理員把 image 加入白名單（Nexus 第 12 章或附錄 F），加入後立即可以拉取。
+- **處理**：先到 Docker Hub 確認這個 tag 存在。tag 不存在時，訊息是 `resource not found: ... tag <tag> not found`。存在的話，請 Nexus 管理員把 image 加入白名單（Nexus 第 12 章或附錄 F），加入後立即可以拉取。
 
 ### 掃描失敗：429 Too Many Requests
 
