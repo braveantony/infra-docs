@@ -15,7 +15,7 @@ sidebar_position: 10
 ## 1. 以 admin 登入 Nexus 網頁並進入管理介面
 
 
-事前準備 Docker Hub 帳號與 Personal Access Token（權限 Public Repo Read-only）；用瀏覽器開啟 https://nexus.example.internal。
+事前準備 Docker Hub 帳號與 Personal Access Token（權限 Public Repo Read-only）；用瀏覽器開啟 `https://nexus.example.internal`。
 
 
 本章以 Classic UI 操作：Nexus 3.99 登入後預設的新版介面（Nexus One UI）仍是預覽版，表單欄位不同。
@@ -87,7 +87,7 @@ connector 開在 8082（只在 Pod 內，由 nginx 的 dockerhub.nexus.example.i
 8. HTTP 埠號輸入 8082
 9. Allow Anonymous Docker Pulls 保持不勾選（強制帳密驗證）
 10. Enable Docker V1 API 保持不勾選
-11. Remote storage 輸入 https://registry-1.docker.io
+11. Remote storage 輸入 `https://registry-1.docker.io`
 12. Docker Index 選 Use Docker Hub
 13. Auto blocking enabled 保持勾選
 14. Maximum component age 輸入 1440

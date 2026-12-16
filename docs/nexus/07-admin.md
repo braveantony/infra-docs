@@ -44,7 +44,7 @@ podman exec nexus-nexus ls -l /nexus-data/admin.password
 ## 3. 接受 Nexus 授權條款並確認強制遙測
 
 
-授權條款全文見 https://links.sonatype.com/products/nxrm/ce-eula，維運者須先閱讀
+授權條款全文見 `https://links.sonatype.com/products/nxrm/ce-eula`，維運者須先閱讀
 
 
 ```bash

@@ -15,7 +15,7 @@ sidebar_position: 12
 ## 1. 以 admin 登入 Nexus 網頁並進入管理介面
 
 
-用瀏覽器開啟 https://nexus.example.internal；第 11 章開放匿名讀取後，首頁不再直接顯示登入表單。
+用瀏覽器開啟 `https://nexus.example.internal`；第 11 章開放匿名讀取後，首頁不再直接顯示登入表單。
 
 1. 按右上角 Log In
 2. Username 輸入 admin
@@ -63,10 +63,10 @@ Matcher 是正規表示式，比對 Harbor 向 Nexus 要求的路徑 /v2/&lt;映
 - `^/v2/(library/)?busybox/.*`：busybox 的所有 tag
 
 
-- `^/v2/redhat/ubi10/manifests/(10\.3|sha256:[0-9a-f]&#123;64&#125;)$`：redhat/ubi10 只允許 tag 10.3；`sha256:` 是拉取時依 digest 取得各平台的 manifest
+- `^/v2/redhat/ubi10/manifests/(10\.3|sha256:[0-9a-f]{64})$`：redhat/ubi10 只允許 tag 10.3；`sha256:` 是拉取時依 digest 取得各平台的 manifest
 
 
-- `^/v2/redhat/ubi10/blobs/sha256:[0-9a-f]&#123;64&#125;$`：redhat/ubi10 的映像檔層
+- `^/v2/redhat/ubi10/blobs/sha256:[0-9a-f]{64}$`：redhat/ubi10 的映像檔層
 
 1. 左側選單 Repository 底下點 Routing Rules
 2. 按 Create Routing Rule
