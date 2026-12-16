@@ -6,7 +6,12 @@ sidebar_position: 13
 # 第 13 章　在乾淨的 client 驗證 Docker Hub 白名單
 
 :::tip 驗證結果
-**33 步全部通過，17 項拉取測試全部符合預期（2026-12-16 14:46–14:55 實機錄影）**
+結論
+
+- 白名單內的 image 一律拉得到，不論 Harbor、Nexus 有沒有快取
+- 白名單外的 image 一律被擋，即使 Harbor 或 Nexus 已經有快取
+- 白名單的增減立即生效，不用重啟 Nexus 或 Harbor
+- ⚠️ 唯一的漏洞：知道其他版本的 digest，就能繞過「只允許單一 tag」的限制（第 32 步）
 
 白名單內：不論快取狀態都拉得到
 
@@ -44,9 +49,6 @@ sidebar_position: 13
   - 拉取多平台 image 時，client 會再用 digest 取得各平台的內容，所以白名單必須允許所有 digest
   - 白名單只看網址，分不出某個 digest 屬於哪個 tag，所以知道 digest 就能拉到 10.3 以外的版本
   - 照 tag 拉取 10.2 仍然會被擋；需要嚴格限制版本時，改用 Harbor 一般專案，由管理員複製允許的 image
-
-結論：白名單外的 image 一律被擋，與 Harbor、Nexus 有沒有快取無關；白名單的增減立即生效。
-唯一的漏洞是第 32 步：知道其他版本的 digest 就能繞過單一 tag 的限制。
 :::
 
 :::info 執行位置

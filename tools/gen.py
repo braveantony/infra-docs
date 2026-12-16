@@ -148,12 +148,9 @@ def load_shots():
 SHOTS = load_shots()
 
 def summary(t):
-    """章首的「#= 」區塊是驗證結果統計：第一行「驗證結果：…」當標題後的粗體摘要，其餘是 Markdown 原文（表格）"""
+    """章首的「#= 」區塊是驗證結果（結論與各情境），內容是 Markdown 原文"""
     lines = [re.sub(r"^#= ?", "", l) for l in t.splitlines() if l.startswith("#=")]
-    if not lines:
-        return ""
-    head = re.sub(r"^驗證結果：", "", lines[0])
-    return "\n:::tip 驗證結果\n**" + head + "**\n" + "\n".join(lines[1:]) + "\n:::\n"
+    return "\n:::tip 驗證結果\n" + "\n".join(lines) + "\n:::\n" if lines else ""
 
 def run_output(run):
     """混合章節的實際執行結果：取該 run 腳本最近一次全部通過的錄影文字檔，回傳 (檔案, {步驟: [行]})。
