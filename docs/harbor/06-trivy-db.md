@@ -83,7 +83,7 @@ ls -lR /var/lib/harbor/trivy-adapter/trivy
 ```
 
 - `-C /var/lib/harbor/trivy-adapter/trivy`：Harbor 的 Trivy 資料目錄
-- `chown -R 10000:10000`：擁有者改為 trivy-adapter 容器的 UID 10000
+- `chown -R 10000:10000`：擁有者改為 trivy-adapter container 的 UID 10000
 
 ## 7. 確認資料庫版本與更新時間
 

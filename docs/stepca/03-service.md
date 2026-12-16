@@ -18,10 +18,10 @@ sidebar_position: 3
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
 ```
 
-## 2. 讓 stepca 能自行讀取容器日誌
+## 2. 讓 stepca 能自行讀取 container 日誌
 
 
-stepca 是系統帳號，journald 不會替它分出可自行讀取的日誌，所以容器 log 改存檔案
+stepca 是系統帳號，journald 不會替它分出可自行讀取的日誌，所以 container log 改存檔案
 
 
 ```bash
@@ -32,10 +32,10 @@ cat ~/.config/containers/containers.conf
 ```
 
 - `~/.config/containers/containers.conf`：stepca 帳號自己的 podman 設定
-- `log_driver = "k8s-file"`：容器 log 寫成檔案
-- `log_size_max = 10485760`：單一容器 log 上限 10 MiB
+- `log_driver = "k8s-file"`：container log 寫成檔案
+- `log_size_max = 10485760`：單一 container log 上限 10 MiB
 
-## 3. 撰寫 Pod YAML，集中定義 step-ca 的映像檔、啟動參數、權限與掛載
+## 3. 撰寫 Pod YAML，集中定義 step-ca 的 image、啟動參數、權限與掛載
 
 ```bash
 cat > ~/.config/containers/systemd/stepca.yaml <<'YAML'
@@ -83,9 +83,9 @@ spec:
 YAML
 ```
 
-- `restartPolicy: Always`：容器結束後自動重啟
+- `restartPolicy: Always`：container 結束後自動重啟
 - `command`、`args`：啟動 step-ca，`--password-file` 指向 secret 裡的 CA 私鑰密碼，最後一個參數是 ca.json；啟動參數只寫在這裡
-- `hostPort: 9000`：主機 9000 埠對應容器 9000 埠
+- `hostPort: 9000`：主機 9000 埠對應 container 9000 埠
 - `runAsUser: 1000`、`runAsGroup: 1000`：以非 root 的 step 使用者執行
 - `readOnlyRootFilesystem: true`：唯讀根檔案系統
 - `allowPrivilegeEscalation: false`：禁止提權
@@ -114,7 +114,7 @@ cat stepca.kube
 - `--overwrite`：覆寫既有的單元檔
 - `podman kube play --configmap stepca-configmap.yaml stepca.yaml`：要轉換的指令，啟動時帶入 ConfigMap
 - `[Service] Restart=always`：Pod 異常結束時，systemd 自動重新啟動 stepca.service；手動 `systemctl --user stop` 不受影響
-- Pod YAML 的 `restartPolicy: Always` 只會重啟單一容器，整個 Pod 結束時要靠這一行
+- Pod YAML 的 `restartPolicy: Always` 只會重啟單一 container，整個 Pod 結束時要靠這一行
 
 ## 5. 先建立 pod 但不啟動，讓 podman 產生 secret 與 ConfigMap 的 volume
 
@@ -126,17 +126,17 @@ podman kube play --start=false --configmap stepca-configmap.yaml stepca.yaml \
 ```
 
 - `systemctl --user stop`、`podman pod exists stepca && podman kube down`：服務已在跑時，先停止並移除舊 pod
-- `--start=false`：只建立 pod，不啟動容器
+- `--start=false`：只建立 pod，不啟動 container
 - `&& podman kube down stepca.yaml`：volume 產生後移除 pod，之後由 systemd 啟動
 
-## 6. 讓容器內的 step 使用者能讀取 secret 檔案
+## 6. 讓 container 內的 step 使用者能讀取 secret 檔案
 
 ```bash
 podman unshare chown -R 1000:1000 \
   "$(podman volume inspect stepca-secrets --format '{{.Mountpoint}}')"
 ```
 
-- `podman unshare chown -R 1000:1000`：擁有者改成容器內的 step（UID 1000）
+- `podman unshare chown -R 1000:1000`：擁有者改成 container 內的 step（UID 1000）
 - 權限維持 0400，只有執行身分可讀
 
 ## 7. 啟動 stepca 服務
@@ -157,7 +157,7 @@ podman logs stepca-step-ca 2>&1 | tail -15
 ```
 
 - `sed -n 1,5p`：只看狀態的前 5 行
-- `stepca-step-ca`：容器名稱，由 pod 名稱與容器名稱組成
+- `stepca-step-ca`：container 名稱，由 pod 名稱與 container 名稱組成
 
 ## 9. 取得 Root CA 的指紋，client 端 bootstrap 時要用
 
@@ -178,8 +178,8 @@ podman unshare ls -ln "$(podman volume inspect stepca-secrets --format '{{.Mount
 ```
 
 - `ReadOnlyRootfs`：唯讀根檔案系統
-- `SecurityOpt`：應包含 `no-new-privileges`，容器內的程序不能提權
+- `SecurityOpt`：應包含 `no-new-privileges`，container 內的程序不能提權
 - `CapDrop`、`CapAdd`：只保留 NET_BIND_SERVICE
-- `podman top ... user huser`：容器內 UID 1000 與它對應的主機 subuid
+- `podman top ... user huser`：container 內 UID 1000 與它對應的主機 subuid
 - `capeff`：程序實際生效的 capabilities
 - `podman unshare ls -ln`：secret 檔案的擁有者與權限

@@ -12,19 +12,19 @@ sidebar_position: 40
 | Step CA | v01-reboot.sh | 驗證：CA 主機重開機後 Step CA 自動恢復，且能正常續簽 | local | ops |
 | Step CA | v02-login-env.sh | 驗證：sudo su - stepca 切換後不需 export，直接可用 systemctl --user 與 podman | 10.0.0.3 | root |
 | Step CA | v03-pod-restart.sh | 驗證：Pod 異常結束後服務自動重啟 | 10.0.0.3 | stepca |
-| Harbor | v00-browser-image.sh | 驗證工具：在 client（.3）建立 headless Chromium 映像檔 | 10.0.0.3 | ops |
+| Harbor | v00-browser-image.sh | 驗證工具：在 client（.3）建立 headless Chromium image | 10.0.0.3 | ops |
 | Harbor | v01-ports-firewall.sh | 驗證：對外埠與 metrics 來源限制（含故意失敗的對照組） | local | ops |
 | Harbor | v02-clients.sh | 驗證：client 端 podman / docker / 瀏覽器存取 Harbor | local | ops |
 | Harbor | v03-renew-auto.sh | 驗證：自動續簽（15 分鐘短效憑證，由 timer 在到期前自動換證） | local | ops |
 | Harbor | v04-renew-expired.sh | 驗證：憑證已過期後仍可自動續簽（allowRenewalAfterExpiry） | local | ops |
 | Harbor | v05-restore-30d.sh | 驗證結束：換回正式的 30 天憑證 | local | ops |
 | Harbor | v06-reboot.sh | 驗證：重開機後所有服務自動恢復 | local | ops |
-| Harbor | v07-offline-network.sh | 驗證：Harbor 網路已離線（容器無法對外連線，外部仍可連進 Harbor） | local | ops |
-| Harbor | v08a-test-images.sh | 驗證準備：推送掃描用測試映像檔（alpine 舊版、含 log4j 2.14.1 的 Java 映像檔） | local | ops |
+| Harbor | v07-offline-network.sh | 驗證：Harbor 網路已離線（container 無法對外連線，外部仍可連進 Harbor） | local | ops |
+| Harbor | v08a-test-images.sh | 驗證準備：推送掃描用測試 image（alpine 舊版、含 log4j 2.14.1 的 Java image） | local | ops |
 | Harbor | v08b-scan-without-db.sh | 驗證對照組：尚未載入漏洞資料庫時，離線掃描必須失敗 | local | ops |
 | Harbor | v08c-scan-sbom.sh | 驗證：離線環境下 Trivy 弱點掃描與 SBOM 產生 | local | ops |
 | Harbor | v09-renew-walkthrough.sh | 驗證：逐步執行完整換證流程（與 cert-renewer@harbor.service 相同的指令），並驗證 Harbor 用上新憑證 | local | root |
-| Harbor | v10-proxy-cache.sh | 驗證：client 透過 Harbor proxy cache 拉取 Docker Hub 映像檔（Harbor → Nexus → Docker Hub），Harbor 本身仍無法直接上網 | local | ops |
+| Harbor | v10-proxy-cache.sh | 驗證：client 透過 Harbor proxy cache 拉取 Docker Hub image（Harbor → Nexus → Docker Hub），Harbor 本身仍無法直接上網 | local | ops |
 | Harbor | v11-remove-proxy-cache.sh | 刪除第 9 章建立的 Proxy Cache 設定（專案 dockerhub 與其快取、registry endpoint nexus-dockerhub、GC 排程），以便照網頁步驟從頭重建驗證 | local | root |
 | Nexus Repository | v00a-stash-dockerhub-secret.sh | 從零重跑前：把操作者建立的 Docker Hub token secret 暫存到 .71（只有 root 可讀，內容不顯示） | local | root |
 | Nexus Repository | v00b-restore-dockerhub-secret.sh | 從零重跑：帳號建立後放回 Docker Hub token secret，並以 shred 刪除 .71 的暫存檔 | local | root |
@@ -52,4 +52,4 @@ sidebar_position: 40
 | Nexus Repository | v11-remove-docker-proxy.sh | 刪除第 10 章建立的 Docker Hub proxy 設定（儲存庫、harbor-pull 帳號與角色、清除政策、nexus-harbor-pull secret），以便照網頁步驟從頭重建驗證 | 10.0.0.72 | nexus |
 | Nexus Repository | v12-pod-restart.sh | 驗證：Pod 異常結束後服務自動重啟 | 10.0.0.72 | nexus |
 | Nexus Repository | v13a-allowlist-before.sh | 驗證前置：套用白名單前，Client 經 Harbor 拉取 nginx，讓 Harbor 留有快取 | local | ops |
-| Nexus Repository | v13b-allowlist-client.sh | 驗證：套用白名單後，Client 經 Harbor 只拉得到白名單內的映像檔 | local | ops |
+| Nexus Repository | v13b-allowlist-client.sh | 驗證：套用白名單後，Client 經 Harbor 只拉得到白名單內的 image | local | ops |

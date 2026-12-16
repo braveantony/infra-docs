@@ -1,6 +1,6 @@
 ---
 title: "Step CA 總覽"
-source_sha256: fd8180f2b91c
+source_sha256: 12cf7137a5e2
 sidebar_position: 0
 ---
 
@@ -27,7 +27,7 @@ flowchart LR
 **名詞**
 
 - **step-ca**：Smallstep 官方的憑證中心軟體。
-- **Pod**：一組一起執行的容器，這裡只有 step-ca 一個。
+- **Pod**：一組一起執行的 container，這裡只有 step-ca 一個。
 - **podman secret**：Podman 保存密碼的機制，密碼不會出現在設定檔裡。
 
 **流程**
@@ -41,14 +41,14 @@ flowchart LR
 | 主機 | 10.0.0.3，Ubuntu 24.04 |
 | 網址 | `https://ca.example.internal:9000` |
 | 執行方式 | rootless Podman，系統帳號 `stepca`，Quadlet 產生 `stepca.service` |
-| 映像檔 | `docker.io/smallstep/step-ca:0.30.2` |
+| image | `docker.io/smallstep/step-ca:0.30.2` |
 | Provisioner | `admin`，JWK 類型 |
 | 伺服器憑證效期 | 預設與上限 720h，最短 5 分鐘，允許過期後續簽 |
 
 ## 信任鏈
 
 ```text
-Root CA            10 年，私鑰只存在 podman secret，不掛進容器
+Root CA            10 年，私鑰只存在 podman secret，不掛進 container
  └ Intermediate CA 10 年
     └ 伺服器憑證   720h
 ```
@@ -65,7 +65,7 @@ Root CA            10 年，私鑰只存在 podman secret，不掛進容器
 | volume `stepca-certs` | Root 與 Intermediate 憑證 |
 | volume `stepca-db` | CA 資料庫 |
 | secret `stepca-secrets` | CA 私鑰密碼、Intermediate 私鑰、provisioner 密碼 |
-| secret `stepca-root-key` | Root 私鑰，只保存，不掛進容器 |
+| secret `stepca-root-key` | Root 私鑰，只保存，不掛進 container |
 
 ## 開始前要準備
 
@@ -83,13 +83,13 @@ Root CA            10 年，私鑰只存在 podman secret，不掛進容器
 
 | 項目 | 內容 |
 |---|---|
-| 容器內 UID | 1000，對應主機 subuid 166535 |
+| container 內 UID | 1000，對應主機 subuid 166535 |
 | 可寫入路徑 | `/home/step/db`、`/tmp`，其餘唯讀 |
 | 服務埠 | 9000/tcp，對外開放，需 TLS 與 provisioner 驗證 |
 | 設定檔 | `/home/step/config/ca.json`、`defaults.json` |
 | 套用設定 | 改 ConfigMap 後重啟服務，見附錄 A；不重啟的做法見附錄 B |
 | 設定檢查 | step-ca 沒有檢查指令，套用前用 jq 檢查 JSON 語法 |
-| 保留政策 | CA 資料庫永久保留，上限 1 GiB；容器 log 上限 10 MiB |
+| 保留政策 | CA 資料庫永久保留，上限 1 GiB；container log 上限 10 MiB |
 | Capabilities | 只保留 `NET_BIND_SERVICE`，因為 step-ca 執行檔帶有這個 file capability |
 
 :::note 第 2 章的提示訊息

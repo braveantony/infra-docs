@@ -1,9 +1,9 @@
 ---
-title: "第 9 章 Harbor 經由 Nexus 拉取 Docker Hub 映像檔"
+title: "第 9 章 Harbor 經由 Nexus 拉取 Docker Hub image"
 sidebar_position: 9
 ---
 
-# 第 9 章　Harbor 經由 Nexus 拉取 Docker Hub 映像檔
+# 第 9 章　Harbor 經由 Nexus 拉取 Docker Hub image
 
 :::info 執行位置
 主機 `10.0.0.71`，身分 `root`。本章以網頁操作。編號步驟對應截圖上的紅框「步驟N」；截圖來自驗證時以無頭瀏覽器實際照本章步驟點選建立的錄影存證（`ui-shots/harbor-09-gui.js`），最後一步的指令與錄影執行的指令檔相同（`harbor/steps/09-proxy-cache.sh`）。
@@ -33,7 +33,7 @@ docker exec harbor-core curl -sS -o /dev/null -w \
   https://dockerhub.nexus.example.internal/v2/
 ```
 
-- `docker exec harbor-core curl`：在 harbor-core 容器內連線，使用容器的信任清單（第 5 章 storage_service.ca_bundle 注入的內部 Root CA）
+- `docker exec harbor-core curl`：在 harbor-core container 內連線，使用 container 的信任清單（第 5 章 storage_service.ca_bundle 注入的內部 Root CA）
 - `-o /dev/null -w '... HTTP %{http_code}\n'`：只印出 HTTP 狀態碼
 - 未帶帳密應回 401：TLS 驗證成功、需要登入
 
@@ -75,10 +75,10 @@ Endpoint「nexus-dockerhub」：類型 Docker Registry，網址為 Nexus 的 Doc
 
 *畫面：Registry endpoint nexus-dockerhub（Access Secret 欄只顯示圓點）*
 
-## 5. 建立經由 Nexus 快取 Docker Hub 映像檔的 Proxy Cache 專案
+## 5. 建立經由 Nexus 快取 Docker Hub image 的 Proxy Cache 專案
 
 
-專案「dockerhub」：私有，指向上一步的 endpoint；容量上限 30 GiB（.71 可用約 54 GiB；超過上限時新的映像檔無法再快取）。
+專案「dockerhub」：私有，指向上一步的 endpoint；容量上限 30 GiB（.71 可用約 54 GiB；超過上限時新的 image 無法再快取）。
 
 1. 左側選單點 Projects
 2. 按 NEW PROJECT
@@ -98,7 +98,7 @@ Endpoint「nexus-dockerhub」：類型 Docker Registry，網址為 Nexus 的 Doc
 
 *畫面：Proxy Cache 專案 dockerhub，容量上限 30 GiB*
 
-## 6. 讓快取的映像檔自動以 Trivy 掃描
+## 6. 讓快取的 image 自動以 Trivy 掃描
 
 
 使用第 6 章載入的離線資料庫。
@@ -116,13 +116,13 @@ Endpoint「nexus-dockerhub」：類型 Docker Registry，網址為 Nexus 的 Doc
 
 *畫面：推入／快取時自動掃描*
 
-## 7. 設定保留政策，自動刪除一段時間沒有被拉取的快取映像檔
+## 7. 設定保留政策，自動刪除一段時間沒有被拉取的快取 image
 
 
-Harbor 建立 proxy cache 專案時會自動產生一條規則（保留 7 天內拉取過的映像檔）；改為保留 14 天內被拉取過的映像檔、每天 03:00 執行（其餘自動刪除）；
+Harbor 建立 proxy cache 專案時會自動產生一條規則（保留 7 天內拉取過的 image）；改為保留 14 天內被拉取過的 image、每天 03:00 執行（其餘自動刪除）；
 
 
-明確包含沒有 tag 的映像檔（podman 以 GET 拉取時 Harbor 不會補 tag，快取的映像檔可能沒有 tag，也要依拉取時間到期）。
+明確包含沒有 tag 的 image（podman 以 GET 拉取時 Harbor 不會補 tag，快取的 image 可能沒有 tag，也要依拉取時間到期）。
 
 1. 專案列表點 dockerhub
 2. 點 Policy 分頁
@@ -138,7 +138,7 @@ Harbor 建立 proxy cache 專案時會自動產生一條規則（保留 7 天內
 12. 排程選 <u><strong>Custom</strong></u>
 13. Cron 輸入 <u><strong>0 0 3 &#42; &#42; &#42;</strong></u>
 14. 按 SAVE
-15. 確認視窗（提醒保留政策刪除的映像檔無法復原）按 OK
+15. 確認視窗（提醒保留政策刪除的 image 無法復原）按 OK
 
 ![開啟專案 dockerhub](./img/harbor-09-7-a-project.png)
 
@@ -152,9 +152,9 @@ Harbor 建立 proxy cache 專案時會自動產生一條規則（保留 7 天內
 
 *畫面：編輯規則*
 
-![保留 14 天內拉取過的映像檔（含沒有 tag 的）](./img/harbor-09-7-d-rule.png)
+![保留 14 天內拉取過的 image（含沒有 tag 的）](./img/harbor-09-7-d-rule.png)
 
-*畫面：保留 14 天內拉取過的映像檔（含沒有 tag 的）*
+*畫面：保留 14 天內拉取過的 image（含沒有 tag 的）*
 
 ![編輯保留政策排程](./img/harbor-09-7-e-schedule.png)
 
@@ -171,10 +171,10 @@ Harbor 建立 proxy cache 專案時會自動產生一條規則（保留 7 天內
 ## 8. 設定垃圾回收排程，釋放保留政策刪除後的磁碟空間
 
 
-保留政策只刪除映像檔的參照，磁碟空間要等 GC 才真正釋放；每週日 04:00 執行（在每天 03:00 的保留政策之後）。
+保留政策只刪除 image 的參照，磁碟空間要等 GC 才真正釋放；每週日 04:00 執行（在每天 03:00 的保留政策之後）。
 
 
-不刪除沒有 tag 的映像檔：podman 拉取的快取沒有 tag，若開啟會每週把仍在使用的快取清光，沒有 tag 的過期快取交給上一步的保留政策處理。
+不刪除沒有 tag 的 image：podman 拉取的快取沒有 tag，若開啟會每週把仍在使用的快取清光，沒有 tag 的過期快取交給上一步的保留政策處理。
 
 1. 左側選單 Administration 底下點 Clean Up
 2. Allow garbage collection on untagged artifacts 保持關閉
@@ -183,9 +183,9 @@ Harbor 建立 proxy cache 專案時會自動產生一條規則（保留 7 天內
 5. Cron 輸入 <u><strong>0 0 4 &#42; &#42; 0</strong></u>
 6. 按 SAVE
 
-![GC 不刪除沒有 tag 的映像檔](./img/harbor-09-8-a-gc.png)
+![GC 不刪除沒有 tag 的 image](./img/harbor-09-8-a-gc.png)
 
-*畫面：GC 不刪除沒有 tag 的映像檔*
+*畫面：GC 不刪除沒有 tag 的 image*
 
 ![GC 每週日 04:00](./img/harbor-09-8-b-gc.png)
 
@@ -252,6 +252,6 @@ jq -e '.cron == "0 0 4 * * 0" and .parameters.delete_untagged == false' <<<"${J:
 - `system/gc/schedule`：排程 `0 0 4 * * 0`（週日 04:00），`delete_untagged` 為 false
 - Harbor 的 cron 有 6 個欄位，第一欄是秒
 
-![經 proxy cache 快取的映像檔](./img/harbor-09-9-repos.png)
+![經 proxy cache 快取的 image](./img/harbor-09-9-repos.png)
 
-*畫面：經 proxy cache 快取的映像檔*
+*畫面：經 proxy cache 快取的 image*

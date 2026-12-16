@@ -28,7 +28,7 @@ chmod 0755 /usr/local/sbin/harbor-cert-reload
 
 - `/usr/local/sbin/harbor-cert-reload`：hook 路徑，名稱對應下一步的 `%i-cert-reload`
 - `set -euo pipefail`：任何一步失敗就中止
-- `install -m 0600 -o 10000 -g 10000 ... /var/lib/harbor/secret/cert/`：把新憑證與私鑰複製到 Harbor 的憑證目錄，擁有者為 Harbor 容器的 UID 10000
+- `install -m 0600 -o 10000 -g 10000 ... /var/lib/harbor/secret/cert/`：把新憑證與私鑰複製到 Harbor 的憑證目錄，擁有者為 Harbor container 的 UID 10000
 - `docker exec nginx nginx -s reload`：讓 nginx 重新載入憑證，不中斷連線
 - `logger -t harbor-cert-reload`：把新憑證的序號與到期時間寫入 journal
 
@@ -52,7 +52,7 @@ UNIT
 ```
 
 - `cert-renewer@.service`：範本服務，`@` 後的實例名稱（例如 harbor）代入 `%i`
-- `Requires=docker.service`：step 包裝指令在 Docker 容器中執行
+- `Requires=docker.service`：step 包裝指令在 Docker container 中執行
 - `StartLimitIntervalSec=0`：不限制啟動頻率，計時器頻繁觸發也不會被 systemd 擋下
 - `ExecCondition=... step certificate needs-renewal /pki/%i.crt`：效期剩不到 1/3 才續簽，否則略過且不算失敗
 - `ExecStart=... step ca renew --force /pki/%i.crt /pki/%i.key`：用現有憑證向 CA 續簽，`--force` 直接覆寫檔案

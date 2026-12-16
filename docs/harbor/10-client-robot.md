@@ -42,10 +42,10 @@ OLD=$(api "$H/robots?q=Level%3Dproject,ProjectID%3D$PID" \
 - `q=Level%3Dproject,ProjectID%3D$PID`：列出這個專案的 robot 帳號；專案層級的 robot 帳號只能這樣查到
 - `[ -z "$OLD" ] ||`：第一次執行時沒有舊帳號，不刪除
 
-## 3. 建立只能從 dockerhub 專案拉取映像檔的 robot 帳號，密碼存成只有 root 可讀的檔案
+## 3. 建立只能從 dockerhub 專案拉取 image 的 robot 帳號，密碼存成只有 root 可讀的檔案
 
 
-client 不使用 admin 帳號：robot 帳號外洩時，影響只限於從這個專案拉取映像檔
+client 不使用 admin 帳號：robot 帳號外洩時，影響只限於從這個專案拉取 image
 
 
 ```bash

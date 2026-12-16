@@ -1,6 +1,6 @@
 ---
 title: "Nexus Repository 維運與疑難排解"
-source_sha256: 8be3ba4694a1
+source_sha256: b7e2b011b999
 sidebar_position: 99
 ---
 
@@ -28,7 +28,7 @@ sudo -iu nexus
 |---|---|
 | 服務狀態 | `systemctl --user status nexus.service` |
 | 自動重啟次數 | `systemctl --user show nexus.service -p NRestarts` |
-| 容器狀態 | `podman ps --format '{{.Names}} {{.Status}}'` |
+| container 狀態 | `podman ps --format '{{.Names}} {{.Status}}'` |
 | Nexus log | `podman logs -f nexus-nexus` |
 | 存取與 reload 紀錄 | `podman logs -f nexus-nginx` |
 | 續簽紀錄 | `podman logs -f nexus-step`，最後一行是下次續簽時間 |
@@ -44,7 +44,7 @@ echo | openssl s_client -connect nexus.example.internal:443 \
   | openssl x509 -noout -serial -dates
 ```
 
-volume 的檔案屬於容器內的使用者，要讀寫請透過 `podman exec` 或 `podman unshare`：
+volume 的檔案屬於 container 內的使用者，要讀寫請透過 `podman exec` 或 `podman unshare`：
 
 ```bash
 podman unshare ls -ln $(podman volume inspect nexus-data --format '{{.Mountpoint}}')
@@ -63,7 +63,7 @@ podman secret inspect --showsecret --format '{{.SecretData}}' nexus-admin \
 
 ### 憑證續簽
 
-平常不用處理。step 容器在效期走完約 2/3 時續簽，再讓 nginx 重新載入，連線不中斷。就算憑證已經過期，CA 也允許直接續簽。
+平常不用處理。step container 在效期走完約 2/3 時續簽，再讓 nginx 重新載入，連線不中斷。就算憑證已經過期，CA 也允許直接續簽。
 
 連續簽都失敗時，重做第 3、4 章。重做第 4 章前先停止服務，做完再啟動：
 
@@ -89,7 +89,7 @@ curl --cacert root_ca.crt -u <帳號> -O \
 | 入口 | `https://dockerhub.nexus.example.internal`，只給 Harbor 用 |
 | Harbor 用的帳號 | `harbor-pull`，唯讀，密碼在 podman secret `nexus-harbor-pull` |
 | Docker Hub token | podman secret `nexus-dockerhub`，Nexus 加密保存 |
-| 外網中斷時 | 已快取的映像檔照常回應 |
+| 外網中斷時 | 已快取的 image 照常回應 |
 
 **更換 Docker Hub token**，token 到期或外洩時：
 
@@ -106,16 +106,16 @@ curl --cacert root_ca.crt -u <帳號> -O \
 ### Docker Hub 白名單
 
 - `dockerhub-proxy` 套用 Routing Rule `dockerhub-allowlist`，只允許 alpine、busybox 與 `redhat/ubi10:10.3`，見第 12 章。
-- **新增或移除映像檔**：Repository → Routing Rules → `dockerhub-allowlist`，增刪 Matcher 後按 Save；或修改附錄 F 第 2 步的 matchers 再執行附錄 F。立即生效，不需重啟。
-- 移出白名單的映像檔，Harbor 仍留著副本，但不再提供給 client。
-- 只允許單一 tag 時，client 仍可用 digest（`@sha256:...`）拉取同一個映像檔的其他版本。
+- **新增或移除 image**：Repository → Routing Rules → `dockerhub-allowlist`，增刪 Matcher 後按 Save；或修改附錄 F 第 2 步的 matchers 再執行附錄 F。立即生效，不需重啟。
+- 移出白名單的 image，Harbor 仍留著副本，但不再提供給 client。
+- 只允許單一 tag 時，client 仍可用 digest（`@sha256:...`）拉取同一個 image 的其他版本。
 - **停用**：`dockerhub-proxy` 的 Routing Rule 改選 None 後按 Save。
 
 ### Trivy 資料庫 proxy
 
 - 儲存庫 `ghcr-proxy` 代理 ghcr.io，讓 Harbor 的 Trivy 自動更新資料庫，見 Harbor 第 12 章。
 - 這是唯一開放匿名讀取的儲存庫，其他儲存庫仍要登入。
-- 匿名可以下載 ghcr.io 上任何公開映像檔，都是公開資料。
+- 匿名可以下載 ghcr.io 上任何公開 image，都是公開資料。
 - 要停用：Security → Anonymous Access 關閉匿名存取，Harbor 改回手動更新，見 Harbor 附錄 C。
 
 ### 保留政策
@@ -181,10 +181,10 @@ curl --cacert root_ca.crt -u <帳號> -O \
 
 ### 別台主機連 443：No route to host
 
-- **原因**：firewalld 沒有開放 https。rootless 容器的埠一樣受 firewalld 管制，這點和 Docker 不同。
+- **原因**：firewalld 沒有開放 https。rootless container 的埠一樣受 firewalld 管制，這點和 Docker 不同。
 - **處理**：第 2 章的 `firewall-cmd --permanent --add-service=https`。
 
-### 容器無法綁定 443
+### container 無法綁定 443
 
 - **原因**：一般使用者預設只能綁定 1024 以上的埠。
 - **處理**：第 2 章的 `/etc/sysctl.d/90-unprivileged-port.conf`。
@@ -206,5 +206,5 @@ curl --cacert root_ca.crt -u <帳號> -O \
 
 ### nginx 日誌：can not modify default.conf
 
-- **原因**：nginx 映像檔的 entrypoint 想改預設設定，但根檔案系統唯讀。這是正常訊息。
+- **原因**：nginx image 的 entrypoint 想改預設設定，但根檔案系統唯讀。這是正常訊息。
 - **處理**：Pod YAML 以 `command: ["nginx"]` 直接執行 nginx，略過 entrypoint。

@@ -24,7 +24,7 @@ id nexus >/dev/null 2>&1 \
 - `--create-home --home-dir /var/lib/nexus`：建立家目錄，放在 /var/lib/nexus
 - `--shell /bin/bash`：切換到 nexus 帳號時使用 bash
 
-## 2. 配置 nexus 專用的 subuid/subgid 範圍，供 rootless 容器對應容器內的 UID/GID
+## 2. 配置 nexus 專用的 subuid/subgid 範圍，供 rootless container 對應 container 內的 UID/GID
 
 ```bash
 grep -q '^nexus:' /etc/subuid \

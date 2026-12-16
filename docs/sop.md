@@ -12,8 +12,8 @@ sidebar_position: 3
 讓任何一位平台管理員都能在全新主機上，依相同順序建出一致的環境，並確認：
 
 - 憑證會自動續簽；
-- Harbor 處於離線狀態，但仍能掃描映像檔；
-- 用戶端可以經由 Nexus 取得 Docker Hub 的映像檔，但只限管理員允許的映像檔。
+- Harbor 處於離線狀態，但仍能掃描 image；
+- 用戶端可以經由 Nexus 取得 Docker Hub 的 image，但只限管理員允許的 image。
 
 ## 範圍
 
@@ -39,7 +39,7 @@ sidebar_position: 3
 | 建立 Docker Hub token | Docker Hub 帳號持有人 | 平台負責人 | 資安負責人 | 平台管理員 |
 | 設定 proxy cache | 平台管理員 | 平台負責人 | 資安負責人（對外連線） | 開發團隊 |
 | 更新 Trivy 資料庫 | 平台管理員 | 資安負責人 | | 開發團隊 |
-| 維護 Docker Hub 白名單 | 平台管理員 | 資安負責人 | 開發團隊（需要的映像檔） | 開發團隊 |
+| 維護 Docker Hub 白名單 | 平台管理員 | 資安負責人 | 開發團隊（需要的 image） | 開發團隊 |
 | 備份還原演練 | 平台管理員 | 平台負責人 | | 資安負責人 |
 
 ## 流程
@@ -110,7 +110,7 @@ flowchart TD
 
 <!-- end chapters -->
 
-- **產出**：Harbor 只開放 443、容器無法連外網、Trivy 能用離線資料庫掃描、憑證會自動續簽。
+- **產出**：Harbor 只開放 443、container 無法連外網、Trivy 能用離線資料庫掃描、憑證會自動續簽。
 
 ### 步驟 4：建置 Nexus
 
@@ -155,13 +155,13 @@ flowchart TD
 
 <!-- chapters:harbor:9-9 -->
 
-- [第 9 章 Harbor 經由 Nexus 拉取 Docker Hub 映像檔](harbor/09-proxy-cache.md)
+- [第 9 章 Harbor 經由 Nexus 拉取 Docker Hub image](harbor/09-proxy-cache.md)
 
 <!-- end chapters -->
 
-- **產出**：Harbor 的 `dockerhub` 專案經由 Nexus 拉取 Docker Hub 映像檔。
+- **產出**：Harbor 的 `dockerhub` 專案經由 Nexus 拉取 Docker Hub image。
 
-### 步驟 7：讓 client 拉取映像檔
+### 步驟 7：讓 client 拉取 image
 
 - **誰**：平台管理員建立帳號，client 使用者在自己的主機照做
 - **目錄**：Harbor
@@ -169,11 +169,11 @@ flowchart TD
 <!-- chapters:harbor:10-11 -->
 
 - [第 10 章 建立 client 拉取用的帳號](harbor/10-client-robot.md)
-- [第 11 章 Client 拉取 Docker Hub 映像檔](harbor/11-client-pull.md)
+- [第 11 章 Client 拉取 Docker Hub image](harbor/11-client-pull.md)
 
 <!-- end chapters -->
 
-- **產出**：client 以唯讀 robot 帳號拉取 `harbor.example.internal/dockerhub/<映像檔>`，例如 `docker.io/library/alpine:3.21` 寫成 `harbor.example.internal/dockerhub/library/alpine:3.21`。
+- **產出**：client 以唯讀 robot 帳號拉取 `harbor.example.internal/dockerhub/<image>`，例如 `docker.io/library/alpine:3.21` 寫成 `harbor.example.internal/dockerhub/library/alpine:3.21`。
 
 ### 步驟 8：讓 Trivy 資料庫自動更新
 
@@ -195,19 +195,19 @@ flowchart TD
 
 - **產出**：Nexus 的 `ghcr-proxy` 只開放這一個儲存庫匿名讀取；Harbor 的 Trivy 在資料庫過期後，下一次掃描前自動經 Nexus 下載新版。
 
-### 步驟 9：限制可拉取的 Docker Hub 映像檔
+### 步驟 9：限制可拉取的 Docker Hub image
 
-- **誰**：平台管理員；開發團隊提出需要的映像檔，資安負責人核准
+- **誰**：平台管理員；開發團隊提出需要的 image，資安負責人核准
 - **前提**：步驟 5 完成。
 - **目錄**：Nexus Repository
 
 <!-- chapters:nexus:12-12 -->
 
-- [第 12 章 限制可拉取的 Docker Hub 映像檔](nexus/12-allowlist.md)
+- [第 12 章 限制可拉取的 Docker Hub image](nexus/12-allowlist.md)
 
 <!-- end chapters -->
 
-- **產出**：Nexus 的白名單 `dockerhub-allowlist` 套用到 Docker Hub proxy，client 經 Harbor 只拉得到白名單內的映像檔，其他會看到 `not found`。日後增減映像檔見 [Nexus 維運](nexus/operations.md)。
+- **產出**：Nexus 的白名單 `dockerhub-allowlist` 套用到 Docker Hub proxy，client 經 Harbor 只拉得到白名單內的 image，其他會看到 `not found`。日後增減 image 見 [Nexus 維運](nexus/operations.md)。
 
 ### 步驟 10：驗證
 
@@ -259,10 +259,10 @@ flowchart TD
 | 在錯誤的帳號建立 secret（例如 Docker Hub token 建在個人帳號，不在 nexus 帳號） | 以管線搬到正確帳號，內容不顯示；再刪除錯誤帳號的那一份 |
 | 以 `sudo -iu`、`su -` 切換帳號後，`systemctl --user` 出現 `Failed to connect to bus` | 這兩種切換方式不會建立登入 session。帳號建立時已在 profile 設好 `XDG_RUNTIME_DIR`；也可以改用 `sudo systemctl --user -M <帳號>@ ...` |
 | Harbor 第一次掃描時還沒有 Trivy 資料庫 | 掃描會失敗，訊息為 `--skip-db-update cannot be specified on the first run`。先完成 Harbor 第 6 章載入資料庫 |
-| 用戶端從 Harbor 拉多平台映像檔後，Harbor 沒有馬上出現 tag | 正常現象。Harbor 會等 manifest list 中的其他平台，約 400 秒後才保留已快取的平台。podman 以 GET 拉取時，Harbor 不會加 tag；Docker 用戶端會先送 HEAD 查 tag，Harbor 收到後才加上 tag |
-| 外網中斷（Nexus 連不上 Docker Hub） | Nexus 已快取的映像檔可照常拉取；尚未快取的會失敗。不需處理，外網恢復後自動回復 |
+| 用戶端從 Harbor 拉多平台 image 後，Harbor 沒有馬上出現 tag | 正常現象。Harbor 會等 manifest list 中的其他平台，約 400 秒後才保留已快取的平台。podman 以 GET 拉取時，Harbor 不會加 tag；Docker 用戶端會先送 HEAD 查 tag，Harbor 收到後才加上 tag |
+| 外網中斷（Nexus 連不上 Docker Hub） | Nexus 已快取的 image 可照常拉取；尚未快取的會失敗。不需處理，外網恢復後自動回復 |
 | Harbor 與 Nexus 之間斷線 | Harbor 每 5 分鐘做一次健康檢查，endpoint 被標為 unhealthy 後只提供有 tag 的本機快取；podman 拉取的快取沒有 tag，會失敗。請優先恢復這段連線 |
-| Harbor `dockerhub` 專案超過配額 | 用戶端仍能拉取，但 Harbor 不再快取新映像檔，每次都經 Nexus 轉送。請清理舊映像檔，或調高配額 |
+| Harbor `dockerhub` 專案超過配額 | 用戶端仍能拉取，但 Harbor 不再快取新 image，每次都經 Nexus 轉送。請清理舊 image，或調高配額 |
 | 憑證已經過期（例如主機關機超過 30 天） | CA 允許過期後續簽，timer 或 sidecar 會自動補簽。驗證腳本涵蓋這個情境 |
 | 要更換 Nexus 的 secret 加密金鑰 | 不要直接替換 secret，否則既有加密資料會無法解開。請新增金鑰並呼叫 re-encrypt API |
 

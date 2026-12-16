@@ -37,7 +37,7 @@ docker exec harbor-core curl -sS -o /dev/null -w \
   https://dockerhub.nexus.example.internal/v2/
 ```
 
-- `docker exec harbor-core curl`：在 harbor-core 容器內連線，使用容器的信任清單（第 5 章 storage_service.ca_bundle 注入的內部 Root CA）
+- `docker exec harbor-core curl`：在 harbor-core container 內連線，使用 container 的信任清單（第 5 章 storage_service.ca_bundle 注入的內部 Root CA）
 - `-o /dev/null -w '... HTTP %{http_code}\n'`：只印出 HTTP 狀態碼
 - 未帶帳密應回 401：TLS 驗證成功、需要登入
 
@@ -113,7 +113,7 @@ api "$H/registries/$RID" \
 - `registries/ping` 與 `{"id":$RID}`：Harbor 以 harbor-pull 帳號登入 Nexus，成功才回 200
 - `jq -c '{...}'`：顯示 endpoint 設定，帳密只取帳號，不顯示密碼
 
-## 6. 建立經由 Nexus 快取 Docker Hub 映像檔的 Proxy Cache 專案
+## 6. 建立經由 Nexus 快取 Docker Hub image 的 Proxy Cache 專案
 
 ```bash
 PID=$(api "$H/projects?name=dockerhub" | jq '.[] | select(.name=="dockerhub") | .project_id')
@@ -129,11 +129,11 @@ echo "project id=$PID"
 - `[ -n "$PID" ] ||`：專案已存在則略過
 - `project_name`：專案「dockerhub」
 - `registry_id`：指向上一步的 endpoint，成為 Proxy Cache 專案
-- `storage_limit`：32212254720 bytes = 30 GiB（.71 可用約 54 GiB；超過上限時新的映像檔無法再快取）
+- `storage_limit`：32212254720 bytes = 30 GiB（.71 可用約 54 GiB；超過上限時新的 image 無法再快取）
 - `public`：`"false"`，私有專案
 - `auto_scan`：`"true"`，推入/快取時自動以 Trivy 掃描
 
-## 7. 設定保留政策，自動刪除一段時間沒有被拉取的快取映像檔
+## 7. 設定保留政策，自動刪除一段時間沒有被拉取的快取 image
 
 
 Harbor 建立 proxy cache 專案時會自動產生一條預設政策（7 天、每天 00:00），本步驟把它整份改寫。
@@ -148,17 +148,17 @@ api -o /dev/null -X PUT -d \
 
 - `projects/$PID/metadatas/retention_id`：取得專案自動產生的保留政策 id
 - `PUT $H/retentions/$RET`：以整份 JSON 取代該政策
-- `"action":"retain"`、`"template":"nDaysSinceLastPull"`、`"nDaysSinceLastPull":14`：只保留 14 天內被拉取過的映像檔，其餘自動刪除
+- `"action":"retain"`、`"template":"nDaysSinceLastPull"`、`"nDaysSinceLastPull":14`：只保留 14 天內被拉取過的 image，其餘自動刪除
 - `scope_selectors.repository` 的 `"repoMatches"` `"**"`：套用到所有儲存庫
 - `tag_selectors` 的 `"matches"` `"**"`：套用到所有 tag
-- `"extras":"{\"untagged\":true}"`：明確包含沒有 tag 的映像檔（podman 以 GET 拉取時 Harbor 不會補 tag，快取的映像檔可能沒有 tag，也要依拉取時間到期）
+- `"extras":"{\"untagged\":true}"`：明確包含沒有 tag 的 image（podman 以 GET 拉取時 Harbor 不會補 tag，快取的 image 可能沒有 tag，也要依拉取時間到期）
 - `"trigger":{"kind":"Schedule","settings":{"cron":"0 0 3 * * *"}}`：每天 03:00 執行；Harbor 的 cron 有 6 個欄位，第一欄是秒
 - `"scope":{"level":"project","ref":$PID}`：政策屬於這個專案
 
 ## 8. 設定垃圾回收排程，釋放保留政策刪除後的磁碟空間
 
 
-保留政策只刪除映像檔的參照，磁碟空間要等 GC 才真正釋放。
+保留政策只刪除 image 的參照，磁碟空間要等 GC 才真正釋放。
 
 
 ```bash
@@ -173,6 +173,6 @@ fi
 ```
 
 - `"type":"Custom","cron":"0 0 4 * * 0"`：每週日 04:00 執行，在每天 03:00 的保留政策之後
-- `"delete_untagged":false`：不刪除沒有 tag 的映像檔；podman 拉取的快取沒有 tag，若開啟會每週把仍在使用的快取清光，沒有 tag 的過期快取交給上一步的保留政策處理
+- `"delete_untagged":false`：不刪除沒有 tag 的 image；podman 拉取的快取沒有 tag，若開啟會每週把仍在使用的快取清光，沒有 tag 的過期快取交給上一步的保留政策處理
 - `"workers":1`：GC 使用 1 個 worker
 - `.schedule.type // "None"`：目前沒有排程時為 None，用 POST 建立；已有排程則用 PUT 更新

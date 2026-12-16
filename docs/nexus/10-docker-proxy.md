@@ -47,7 +47,7 @@ sidebar_position: 10
 
 *畫面：進入管理介面*
 
-## 2. 建立 Docker 專用的清除政策，刪除長期沒有被下載的映像檔
+## 2. 建立 Docker 專用的清除政策，刪除長期沒有被下載的 image
 
 
 政策名稱 docker-90d-unused：90 天沒有被下載的元件刪除（容量上限由第 8 章 blob store 40 GiB soft quota 共同管制）。
@@ -69,7 +69,7 @@ sidebar_position: 10
 
 *畫面：清除政策 docker-90d-unused：90 天沒有被下載就刪除*
 
-## 3. 建立 Docker Hub proxy 儲存庫，讓 Harbor 經由 Nexus 拉取 Docker Hub 映像檔
+## 3. 建立 Docker Hub proxy 儲存庫，讓 Harbor 經由 Nexus 拉取 Docker Hub image
 
 
 儲存庫 dockerhub-proxy：上游 Docker Hub，用 Docker Hub 帳號登入（避免匿名拉取次數限制）；
@@ -250,6 +250,6 @@ echo "harbor-pull /v2/: HTTP $H"
 - `AN=$(curl ... https://dockerhub.nexus.example.internal/v2/)`：經 nginx 的 Docker 入口匿名存取，必須 401
 - `H=$(curl -s -K <(printf 'user = "harbor-pull:%s"\n' ...))`：用 harbor-pull 帳密存取 /v2/，必須 200；密碼取自 secret，不出現在指令列
 
-![Harbor 拉取後，dockerhub-proxy 已快取的映像檔（第 10 章其他步驟的畫面由 nexus-10-gui.js 實際點選時截取）](./img/nexus-10-6-browse.png)
+![Harbor 拉取後，dockerhub-proxy 已快取的 image（第 10 章其他步驟的畫面由 nexus-10-gui.js 實際點選時截取）](./img/nexus-10-6-browse.png)
 
-*畫面：Harbor 拉取後，dockerhub-proxy 已快取的映像檔（第 10 章其他步驟的畫面由 nexus-10-gui.js 實際點選時截取）*
+*畫面：Harbor 拉取後，dockerhub-proxy 已快取的 image（第 10 章其他步驟的畫面由 nexus-10-gui.js 實際點選時截取）*

@@ -25,14 +25,14 @@ cd ~/.config/containers/systemd
 
 - `~/.config/containers/systemd`：Quadlet 目錄
 
-## 2. 備份目前的 ConfigMap，並記錄容器目前的啟動時間
+## 2. 備份目前的 ConfigMap，並記錄 container 目前的啟動時間
 
 ```bash
 T0=$(podman inspect stepca-step-ca --format '{{.State.StartedAt}}'); echo "StartedAt before: $T0"
 cp -p stepca-configmap.yaml stepca-configmap.yaml.$(date +%Y%m%d%H%M%S)
 ```
 
-- `{{.State.StartedAt}}`：容器啟動時間，存在 `T0`，步驟 9 用來確認容器沒有重啟
+- `{{.State.StartedAt}}`：container 啟動時間，存在 `T0`，步驟 9 用來確認 container 沒有重啟
 - `cp -p`：保留檔案時間與權限
 - `.$(date +%Y%m%d%H%M%S)`：備份檔名加上日期時間
 
@@ -82,7 +82,7 @@ jq empty ca.json.edit defaults.json.edit && jq -c .dnsNames ca.json.edit
 
 - `sed 's/^/    /'`：每行前面加 4 格縮排，成為 YAML `|` 區塊的內容
 
-## 7. 把新的 ca.json 直接寫進執行中容器讀取的設定目錄
+## 7. 把新的 ca.json 直接寫進執行中 container 讀取的設定目錄
 
 ```bash
 podman unshare sh -c \
@@ -90,7 +90,7 @@ podman unshare sh -c \
 rm -f ca.json.edit defaults.json.edit
 ```
 
-- `stepca-config`：ConfigMap 對應的 volume，容器以唯讀方式掛載同一目錄，會立即看到新檔
+- `stepca-config`：ConfigMap 對應的 volume，container 以唯讀方式掛載同一目錄，會立即看到新檔
 - `podman unshare`：在 rootless podman 的 user namespace 內執行，才能寫入 volume 內的檔案
 - `cat ... > .../ca.json`：只覆寫 ca.json 的內容
 - `rm -f`：刪除編輯用的暫存檔
@@ -116,6 +116,6 @@ grep -q "DNS:localhost" \
   && echo "PASS: SIGHUP applied the new SAN without restarting the container"
 ```
 
-- `[ "$T0" = "$T1" ]`：容器啟動時間不變，代表沒有重啟
+- `[ "$T0" = "$T1" ]`：container 啟動時間不變，代表沒有重啟
 - `grep -q "DNS:localhost"`：CA 的 TLS 憑證 SAN 已包含 localhost
 - `<<<"$(...)"`：以 here-string 傳入，避免 grep -q 提早結束讓前面的指令收到 SIGPIPE

@@ -60,8 +60,8 @@ done
 docker compose ps --format 'table {{.Name}}\t{{.Status}}'
 ```
 
-- `prepare`：依 harbor.yml 重新產生各容器設定
-- 迴圈每 5 秒檢查一次，最多等 3 分鐘，直到沒有容器在啟動中
+- `prepare`：依 harbor.yml 重新產生各 container 設定
+- 迴圈每 5 秒檢查一次，最多等 3 分鐘，直到沒有 container 在啟動中
 
 ## 4. 確認 trivy-adapter 已讀到新設定
 
@@ -69,7 +69,7 @@ docker compose ps --format 'table {{.Name}}\t{{.Status}}'
 docker exec trivy-adapter env | grep -E '^SCANNER_TRIVY_(SKIP_UPDATE|SKIP_JAVA_DB_UPDATE|DB_REPOSITORY|JAVA_DB_REPOSITORY)='
 ```
 
-## 5. 掃描一個映像檔，資料庫過期時會在掃描前自動更新
+## 5. 掃描一個 image，資料庫過期時會在掃描前自動更新
 
 ```bash
 CA=/etc/pki/ca-trust/source/anchors/internal-root-ca.crt
@@ -87,7 +87,7 @@ done
 echo "scan status: $ST"
 ```
 
-- `A`：第 8 章驗證用的映像檔 library/alpine:3.12.0
+- `A`：第 8 章驗證用的 image library/alpine:3.12.0
 - 迴圈每 5 秒查一次掃描狀態，最多等 5 分鐘
 
 ## 6. 確認資料庫在效期內

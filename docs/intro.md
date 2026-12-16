@@ -11,7 +11,7 @@ sidebar_position: 1
 | 服務 | 主機 | 用途 |
 |---|---|---|
 | **Step CA** | `ca.example.internal`（10.0.0.3） | 內部憑證機構，簽發並自動續簽所有服務的 TLS 憑證 |
-| **Harbor** | `harbor.example.internal`（10.0.0.71） | 映像檔倉庫，不能連外網；以離線資料庫做 Trivy 弱點掃描與 SBOM |
+| **Harbor** | `harbor.example.internal`（10.0.0.71） | image 倉庫，不能連外網；以離線資料庫做 Trivy 弱點掃描與 SBOM |
 | **Nexus Repository** | `nexus.example.internal`（10.0.0.72） | 唯一可以上網的主機；存放檔案，並替 Harbor 代理 Docker Hub |
 
 :::note 範例值
@@ -31,7 +31,7 @@ sidebar_position: 1
 
 ## 最快看到成果
 
-三個服務都建好後，用戶端只要把映像檔名稱前面加上 Harbor 的 proxy cache 專案，就能經由 Nexus 從 Docker Hub 拉取映像檔，拉進來的映像檔會自動做弱點掃描：
+三個服務都建好後，用戶端只要把 image 名稱前面加上 Harbor 的 proxy cache 專案，就能經由 Nexus 從 Docker Hub 拉取 image，拉進來的 image 會自動做弱點掃描：
 
 ```bash
 # 原本：docker.io/library/alpine:3.21

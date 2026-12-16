@@ -39,7 +39,7 @@ UNIT
 - `Requires=docker.service`、`After=docker.service network-online.target`：在 Docker 與網路就緒後才啟動
 - `Type=oneshot` 與 `RemainAfterExit=yes`：`docker compose up -d` 執行完就結束，服務仍視為啟動中，stop 時才會執行 ExecStop
 - `WorkingDirectory=/opt/harbor`：在 Harbor 的 docker-compose.yml 所在目錄執行
-- `ExecStart=/usr/bin/docker compose up -d`、`ExecStop=/usr/bin/docker compose down`：啟動與停止所有 Harbor 容器
+- `ExecStart=/usr/bin/docker compose up -d`、`ExecStop=/usr/bin/docker compose down`：啟動與停止所有 Harbor container
 - `TimeoutStartSec=600`：啟動最多等 10 分鐘
 - `WantedBy=multi-user.target`：enable 後開機自動啟動
 

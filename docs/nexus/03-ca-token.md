@@ -24,8 +24,8 @@ ssh -n 10.0.0.72 'sudo cat /var/lib/nexus/root_ca.fingerprint'
 ```
 
 - `ssh -n 10.0.0.3`：在 CA 主機執行；`-n` 不讀取標準輸入
-- `sudo -iu stepca bash -c "XDG_RUNTIME_DIR=/run/user/\$(id -u) ..."`：切換到 stepca 帳號並設定 XDG_RUNTIME_DIR，才能操作它的 rootless 容器
-- `podman exec stepca-step-ca step certificate fingerprint /home/step/certs/root_ca.crt`：在 CA 容器內計算 Root CA 憑證的指紋（公開資料）
+- `sudo -iu stepca bash -c "XDG_RUNTIME_DIR=/run/user/\$(id -u) ..."`：切換到 stepca 帳號並設定 XDG_RUNTIME_DIR，才能操作它的 rootless container
+- `podman exec stepca-step-ca step certificate fingerprint /home/step/certs/root_ca.crt`：在 CA container 內計算 Root CA 憑證的指紋（公開資料）
 - `tail -1`：只保留最後一行的指紋
 - `ssh 10.0.0.72 'sudo install -m 0644 -o nexus -g nexus /dev/stdin /var/lib/nexus/root_ca.fingerprint'`：經管線寫到 Nexus 主機（10.0.0.72）nexus 帳號的家目錄，擁有者 nexus、權限 0644
 - `ssh -n 10.0.0.72 'sudo cat ...'`：顯示寫入的指紋確認

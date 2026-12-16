@@ -51,12 +51,12 @@ done
 ```
 
 - `podman volume exists $v || podman volume create $v`：volume 不存在才建立
-- `podman volume import $v "$B/$v.tar"`：在 user namespace 內解開，容器內的擁有者 UID 會保留
+- `podman volume import $v "$B/$v.tar"`：在 user namespace 內解開，container 內的擁有者 UID 會保留
 
-## 4. 把 volume 根目錄的擁有者改回容器內的執行身分
+## 4. 把 volume 根目錄的擁有者改回 container 內的執行身分
 
 
-podman volume import 只還原 volume 內檔案的擁有者，volume 根目錄仍屬容器內 root（0:0），不改回的話 step 無法在 /tls 寫入續簽後的憑證
+podman volume import 只還原 volume 內檔案的擁有者，volume 根目錄仍屬 container 內 root（0:0），不改回的話 step 無法在 /tls 寫入續簽後的憑證
 
 
 ```bash
@@ -143,9 +143,9 @@ systemctl --user start nexus.service
 ```
 
 - `daemon-reload`：重新載入 systemd user 設定，Quadlet 由 nexus.kube 產生 nexus.service
-- `start`：映像檔不存在時會自動下載
+- `start`：image 不存在時會自動下載
 
-## 10. 等待 Nexus 啟動完成，確認服務與三個容器狀態
+## 10. 等待 Nexus 啟動完成，確認服務與三個 container 狀態
 
 ```bash
 for i in $(seq 1 60); do
@@ -159,7 +159,7 @@ podman logs nexus-nexus 2>&1 | grep 'Started SonatypeNexusRepositoryApplication'
 
 - `for i in $(seq 1 60) ... sleep 5`：每 5 秒檢查一次 Nexus log 是否出現 Started SonatypeNexusRepositoryApplication，最多等 5 分鐘
 
-## 11. 確認各容器對自己的 volume 有寫入權限
+## 11. 確認各 container 對自己的 volume 有寫入權限
 
 ```bash
 podman exec nexus-step sh \

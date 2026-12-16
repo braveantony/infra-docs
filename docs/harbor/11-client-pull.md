@@ -1,9 +1,9 @@
 ---
-title: "第 11 章 Client 拉取 Docker Hub 映像檔"
+title: "第 11 章 Client 拉取 Docker Hub image"
 sidebar_position: 11
 ---
 
-# 第 11 章　Client 拉取 Docker Hub 映像檔
+# 第 11 章　Client 拉取 Docker Hub image
 
 :::info 執行位置
 主機 `10.0.0.3`，身分 `ops`。本頁指令與 Harbor 驗證時錄影執行的指令檔相同（`harbor/steps/11-client-pull.sh`）。
@@ -23,9 +23,9 @@ IMG=$R/dockerhub/library/alpine:3.21
 - `XDG_RUNTIME_DIR`：podman 把登入資訊存在這個目錄；以 `sudo -iu` 切換帳號時不會自動設定
 - `R`：Harbor 的主機名稱
 - `IMG`：對應 Docker Hub 的 `docker.io/library/alpine:3.21`，寫法是 `<Harbor>/dockerhub/<Docker Hub 上的路徑>`
-- `library/`：官方映像檔的路徑前綴，`docker pull alpine` 會自動補上，經 Harbor 拉取時要自己寫
-- 非官方映像檔照原路徑，例如 `redhat/ubi10:10.3` 寫成 `$R/dockerhub/redhat/ubi10:10.3`
-- 只拉得到 Nexus 白名單內的映像檔（Nexus 手冊第 12 章），其他會出現 not found
+- `library/`：官方 image 的路徑前綴，`docker pull alpine` 會自動補上，經 Harbor 拉取時要自己寫
+- 非官方 image 照原路徑，例如 `redhat/ubi10:10.3` 寫成 `$R/dockerhub/redhat/ubi10:10.3`
+- 只拉得到 Nexus 白名單內的 image（Nexus 手冊第 12 章），其他會出現 not found
 
 ## 2. 從 Harbor 下載內部 Root CA，核對指紋後設為信任
 
@@ -64,7 +64,7 @@ podman login --get-login $R
 - 登入時 podman 以第 2 步的 Root CA 驗證 Harbor 憑證，驗證失敗就無法登入
 - `--get-login`：顯示目前登入的帳號
 
-## 4. 經 proxy cache 拉取 Docker Hub 映像檔並執行
+## 4. 經 proxy cache 拉取 Docker Hub image 並執行
 
 ```bash
 podman rmi -i $IMG >/dev/null
@@ -85,7 +85,7 @@ podman rmi -i $R/library/alpine:push-test >/dev/null
 grep -qiE 'unauthorized|denied' <<<"$E" && echo "PASS: robot account cannot push"
 ```
 
-- `podman tag`：把映像檔加上 library 專案的名稱，試著推送
+- `podman tag`：把 image 加上 library 專案的名稱，試著推送
 - `|| true`：推送失敗是預期結果，不讓指令中止
 - `unauthorized|denied`：Harbor 拒絕推送時的錯誤訊息
 

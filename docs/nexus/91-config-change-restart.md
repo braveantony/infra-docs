@@ -30,7 +30,7 @@ podman exec nexus-nexus grep -c '<maxHistory>30</maxHistory>' /nexus-data/etc/lo
 
 - `export XDG_RUNTIME_DIR=/run/user/$(id -u)`：systemd user 環境變數，podman 與 systemctl --user 需要
 - `cp -p nexus-config.yaml nexus-config.yaml.$(date +%Y%m%d%H%M%S)`：備份檔名加上時間，保留權限與時間戳記
-- `podman exec nexus-nexus grep -c '<maxHistory>30</maxHistory>' ...`：確認容器內目前是 30 天
+- `podman exec nexus-nexus grep -c '<maxHistory>30</maxHistory>' ...`：確認 container 內目前是 30 天
 
 ## 2. 修改設定，並確認修改後仍是合法的設定檔
 
@@ -77,7 +77,7 @@ else
 fi
 ```
 
-- `grep -c '<maxHistory>31</maxHistory>'`：容器內的 logback.xml 已是 31 天
+- `grep -c '<maxHistory>31</maxHistory>'`：container 內的 logback.xml 已是 31 天
 - `if podman exec nexus-nexus grep -q '<maxHistory>30</maxHistory>' ...`：舊的 30 天必須不見了，否則 FAIL 並中止
 
 ## 5. 還原成規格要求的設定
@@ -96,4 +96,4 @@ podman exec nexus-nexus grep -c '<maxHistory>30</maxHistory>' /nexus-data/etc/lo
 
 - `sed -i 's#<maxHistory>31</maxHistory>#<maxHistory>30</maxHistory>#'`：改回規格要求的 30 天，再重啟一次
 - `for i in $(seq 1 60) ... sleep 5`：每 5 秒檢查一次 Nexus 狀態 API，最多等 5 分鐘
-- `grep -c '<maxHistory>30</maxHistory>'`：確認容器內已是 30 天
+- `grep -c '<maxHistory>30</maxHistory>'`：確認 container 內已是 30 天

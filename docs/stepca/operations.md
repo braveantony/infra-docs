@@ -1,6 +1,6 @@
 ---
 title: "Step CA 維運與疑難排解"
-source_sha256: 1038da2bc7a4
+source_sha256: 1b73c23a59fd
 sidebar_position: 99
 ---
 
@@ -32,7 +32,7 @@ sudo -iu stepca
 
 Pod 異常結束時，systemd 會依 `Restart=always` 自動重啟服務，見第 3 章第 4 步。
 
-volume 的檔案屬於容器內的使用者，要讀寫請透過 `podman exec` 或 `podman unshare`：
+volume 的檔案屬於 container 內的使用者，要讀寫請透過 `podman exec` 或 `podman unshare`：
 
 ```bash
 podman unshare ls -ln $(podman volume inspect stepca-db --format '{{.Mountpoint}}')
@@ -84,10 +84,10 @@ podman exec stepca-step-ca step ca token <名稱> \
 
 錯誤訊息：step-ca 讀不到 `/home/step/secrets/password`。
 
-- **原因**：podman 4.9 由 secret 產生的檔案屬於容器內 root，權限 0400。
+- **原因**：podman 4.9 由 secret 產生的檔案屬於 container 內 root，權限 0400。
 - **處理**：先以 `kube play --start=false` 產生 volume，再用 `podman unshare chown 1000:1000`，見第 3 章。之後重建 pod 擁有者會保留。
 
-### 在 CA 容器內簽 token 逾時
+### 在 CA container 內簽 token 逾時
 
 - **原因**：rootless pod 無法經主機對外 IP 連回自己。
 - **處理**：CA 憑證加上 `127.0.0.1`，指令加 `--ca-url https://127.0.0.1:9000`，見第 2 章。
