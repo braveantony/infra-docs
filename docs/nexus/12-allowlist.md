@@ -18,7 +18,7 @@ sidebar_position: 12
 用瀏覽器開啟 `https://nexus.example.internal`；第 11 章開放匿名讀取後，首頁不再直接顯示登入表單。
 
 1. 按右上角 Log In
-2. Username 輸入 admin
+2. Username 輸入 <u><strong>admin</strong></u>
 3. Password 輸入 admin 密碼（第 7 章設定）
 4. 按 Log in
 5. 按右上角 Switch to Classic UI
@@ -70,14 +70,14 @@ Matcher 是正規表示式，比對 Harbor 向 Nexus 要求的路徑 /v2/&lt;映
 
 1. 左側選單 Repository 底下點 Routing Rules
 2. 按 Create Routing Rule
-3. Name 輸入 dockerhub-allowlist
-4. Description 輸入 Docker Hub images clients may pull
-5. Mode 選 Allow
-6. 第 1 個 Matcher 輸入 ^/v2/$
-7. 按 Add Another Matcher，第 2 個輸入 ^/v2/(library/)?alpine/.*
-8. 按 Add Another Matcher，第 3 個輸入 ^/v2/(library/)?busybox/.*
-9. 按 Add Another Matcher，第 4 個輸入 ^/v2/redhat/ubi10/manifests/(10\.3|sha256:[0-9a-f]&#123;64&#125;)$
-10. 按 Add Another Matcher，第 5 個輸入 ^/v2/redhat/ubi10/blobs/sha256:[0-9a-f]&#123;64&#125;$
+3. Name 輸入 <u><strong>dockerhub&#45;allowlist</strong></u>
+4. Description 輸入 <u><strong>Docker Hub images clients may pull</strong></u>
+5. Mode 選 <u><strong>Allow</strong></u>
+6. 第 1 個 Matcher 輸入 <u><strong>&#94;&#47;v2&#47;&#36;</strong></u>
+7. 按 Add Another Matcher，第 2 個輸入 <u><strong>&#94;&#47;v2&#47;&#40;library&#47;&#41;&#63;alpine&#47;&#46;&#42;</strong></u>
+8. 按 Add Another Matcher，第 3 個輸入 <u><strong>&#94;&#47;v2&#47;&#40;library&#47;&#41;&#63;busybox&#47;&#46;&#42;</strong></u>
+9. 按 Add Another Matcher，第 4 個輸入 <u><strong>&#94;&#47;v2&#47;redhat&#47;ubi10&#47;manifests&#47;&#40;10&#92;&#46;3&#124;sha256&#58;&#91;0&#45;9a&#45;f&#93;&#123;64&#125;&#41;&#36;</strong></u>
+10. 按 Add Another Matcher，第 5 個輸入 <u><strong>&#94;&#47;v2&#47;redhat&#47;ubi10&#47;blobs&#47;sha256&#58;&#91;0&#45;9a&#45;f&#93;&#123;64&#125;&#36;</strong></u>
 11. 按 Create Routing Rule
 
 ![進入 Routing Rules](./img/nexus-12-2-a-nav.png)
@@ -95,7 +95,7 @@ Docker Hub token 不用重新輸入，儲存時保持不變。
 
 1. 左側選單 Repository 底下點 Repositories
 2. 點 dockerhub-proxy
-3. Routing Rule 選 dockerhub-allowlist
+3. Routing Rule 選 <u><strong>dockerhub&#45;allowlist</strong></u>
 4. 按 Save
 
 ![進入儲存庫列表](./img/nexus-12-3-a-nav.png)
