@@ -186,11 +186,12 @@ def run_output(run):
     return f, steps
 
 def output_block(lines, code):
-    """指令行前面加「$ 」，和輸出區分；沒有任何輸出時註明"""
+    """只放輸出，不重複指令（bash -v 印出的指令行去掉）；沒有任何輸出時只註明"""
     cmds = {c.strip() for c in code.splitlines()}
-    body = [("$ " + l if l.strip() in cmds else l) for l in lines]
-    note = "" if any(l.strip() not in cmds for l in lines) else "\n指令沒有輸出，全部成功結束。\n"
-    return "**執行結果**\n\n```output\n" + "\n".join(body) + "\n```\n" + note
+    body = [l for l in lines if l.strip() not in cmds]
+    if not any(l.strip() for l in body):
+        return "**執行結果**：指令沒有輸出，全部成功結束。\n"
+    return "**執行結果**\n\n```output\n" + "\n".join(body).strip("\n") + "\n```\n"
 
 def step_page(path, chapter, pos, comp_title, local):
     t = path.read_text(encoding="utf-8")
@@ -214,7 +215,7 @@ def step_page(path, chapter, pos, comp_title, local):
     rec, outputs = run_output(m["run"]) if m.get("run") else (None, {})
     if rec:
         out.append(f":::note 執行結果\n每個指令步驟下方的「執行結果」是錄影存證 `{rec.relative_to(SRC)}` 的原文，"
-                   "`$ ` 開頭的是指令，其餘是輸出；網頁步驟的結果看截圖。\n:::\n")
+                   "只列輸出、不重複指令；網頁步驟的結果看截圖。\n:::\n")
     for num, desc, code, params in parse_steps(t):
         out.append(f"## {num}. {md_escape(desc[0])}\n")
         if len(desc) > 1:

@@ -8,28 +8,31 @@ sidebar_position: 13
 :::tip 驗證結果
 **33 步全部通過，17 項拉取測試全部符合預期（2026-12-16 14:46–14:55 實機錄影）**
 
-白名單內外 × 快取狀態（✅ 拉得到，⛔ 被擋，回 not found，⚠️ 已知限制）
+白名單內：不論快取狀態都拉得到
 
-| 快取狀態 | 白名單內 | 白名單外 |
-|---|---|---|
-| Harbor 與 Nexus 都有 | ✅ 第 10 步 | ⛔ 第 21 步 |
-| 都沒有 | ✅ 第 12 步 | ⛔ 第 17 步 |
-| 只有 Harbor 有 | ✅ 第 14 步 | ⛔ 第 23 步 |
-| 只有 Nexus 有 | ✅ 第 16 步 | ⛔ 第 25 步 |
+- ✅ Harbor 與 Nexus 都有快取：拉得到（第 10 步）
+- ✅ Harbor 與 Nexus 都沒有快取：拉得到（第 12 步）
+- ✅ 只有 Harbor 有快取：拉得到（第 14 步）
+- ✅ 只有 Nexus 有快取：拉得到（第 16 步）
+
+白名單外：不論快取狀態都被擋，回 not found
+
+- ⛔ Harbor 與 Nexus 都有快取：not found（第 21 步）
+- ⛔ Harbor 與 Nexus 都沒有快取：not found（第 17 步）
+- ⛔ 只有 Harbor 有快取：not found（第 23 步）
+- ⛔ 只有 Nexus 有快取：not found（第 25 步）
 
 其他情境
 
-| 情境 | 結果 | 步驟 |
-|---|---|---|
-| 沒有登入 | ⛔ unauthorized | 3 |
-| 白名單加入 nginx、httpd 後 | ✅ 立即拉得到 | 19 |
-| 只允許 ubi10:10.3：拉 10.3 | ✅ 拉得到，可執行 | 26 |
-| 只允許 ubi10:10.3：拉 latest | ⛔ 被擋 | 27 |
-| 白名單外的 ubi9 | ⛔ 被擋 | 28 |
-| 省略 library/ 的寫法 | ✅ 拉得到 | 29 |
-| 白名單內但 tag 不存在 | ⛔ not found | 30 |
-| 以 digest 拉 10.3 | ✅ 拉得到 | 31 |
-| 以 digest 拉 10.2 | ⚠️ 拉得到（已知限制） | 32 |
+- ⛔ 沒有登入：unauthorized（第 3 步）
+- ✅ 白名單加入 nginx、httpd 後：立即拉得到（第 19 步）
+- ✅ 只允許 ubi10:10.3，拉 10.3：拉得到，可以執行（第 26 步）
+- ⛔ 只允許 ubi10:10.3，拉 latest：被擋（第 27 步）
+- ⛔ 白名單外的 ubi9：被擋（第 28 步）
+- ✅ 省略 library/ 的寫法：拉得到（第 29 步）
+- ⛔ 白名單內但 tag 不存在：not found（第 30 步）
+- ✅ 以 digest 拉 10.3：拉得到（第 31 步）
+- ⚠️ 以 digest 拉 10.2：拉得到，這是已知限制（第 32 步）
 
 結論：白名單外的 image 一律被擋，與 Harbor、Nexus 有沒有快取無關；白名單的增減立即生效。
 唯一的漏洞是第 32 步：知道其他版本的 digest 就能繞過單一 tag 的限制。
@@ -43,7 +46,7 @@ sidebar_position: 13
 :::
 
 :::note 執行結果
-每個指令步驟下方的「執行結果」是錄影存證 `ui-shots/evidence/20261216T063807Z/nexus-13-run-a2.txt` 的原文，`$ ` 開頭的是指令，其餘是輸出；網頁步驟的結果看截圖。
+每個指令步驟下方的「執行結果」是錄影存證 `ui-shots/evidence/20261216T063807Z/nexus-13-run-a2.txt` 的原文，只列輸出、不重複指令；網頁步驟的結果看截圖。
 :::
 
 ## 1. 建立全新的帳號 pulltest，當作乾淨的 client
@@ -64,16 +67,7 @@ sudo install -m 600 -o pulltest -g pulltest ~/.ssh/authorized_keys /home/pulltes
 - `authorized_keys`：複製管理帳號的 SSH 公鑰，讓管理員可以在第 4 步把 robot 密碼送到 pulltest
 - 之後標示「帳號 pulltest」的步驟，都以 pulltest 登入 client 後執行
 
-**執行結果**
-
-```output
-$ sudo useradd -m -s /bin/bash pulltest
-$ sudo loginctl enable-linger pulltest
-$ sudo install -d -m 700 -o pulltest -g pulltest /home/pulltest/.ssh
-$ sudo install -m 600 -o pulltest -g pulltest ~/.ssh/authorized_keys /home/pulltest/.ssh/
-```
-
-指令沒有輸出，全部成功結束。
+**執行結果**：指令沒有輸出，全部成功結束。
 
 ## 2. 從 Harbor 下載 Root CA，核對指紋後設為信任
 
@@ -95,12 +89,7 @@ install -D -m 0644 ~/harbor-client/root_ca.crt ~/.config/containers/certs.d/harb
 **執行結果**
 
 ```output
-$ FP=83:55:0A:D9:82:32:21:5A:7E:60:21:29:3B:6B:C2:C8:EF:5C:38:C5:C7:AC:39:27:B1:ED:2C:BF:71:DC:FE:B0
-$ mkdir -p -m 700 ~/harbor-client
-$ curl -sSk https://harbor.example.internal/api/v2.0/systeminfo/getcert -o ~/harbor-client/root_ca.crt
-$ openssl x509 -in ~/harbor-client/root_ca.crt -noout -fingerprint -sha256 | grep "=$FP$"
 sha256 Fingerprint=83:55:0A:D9:82:32:21:5A:7E:60:21:29:3B:6B:C2:C8:EF:5C:38:C5:C7:AC:39:27:B1:ED:2C:BF:71:DC:FE:B0
-$ install -D -m 0644 ~/harbor-client/root_ca.crt ~/.config/containers/certs.d/harbor.example.internal/ca.crt
 ```
 
 ## 3. 沒有登入就拉取：Harbor 拒絕
@@ -119,7 +108,6 @@ podman pull harbor.example.internal/dockerhub/library/alpine:3.21 2>&1 | grep un
 **執行結果**
 
 ```output
-$ podman pull harbor.example.internal/dockerhub/library/alpine:3.21 2>&1 | grep unauthorized
 Error: initializing source docker://harbor.example.internal/dockerhub/library/alpine:3.21: reading manifest 3.21 in harbor.example.internal/dockerhub/library/alpine: unauthorized: unauthorized to access repository: dockerhub/library/alpine, action: pull: unauthorized to access repository: dockerhub/library/alpine, action: pull
 ```
 
@@ -135,13 +123,7 @@ sudo cat /etc/harbor/secrets/robot-client-pull | ssh pulltest@10.0.0.4 'umask 07
 
 - 與 Harbor 手冊第 10 章第 6 步相同：密碼經 SSH 管線送到 client，存成只有 pulltest 可讀的檔案，不出現在畫面
 
-**執行結果**
-
-```output
-$ sudo cat /etc/harbor/secrets/robot-client-pull | ssh pulltest@10.0.0.4 'umask 077; cat > ~/harbor-client/robot-client-pull'
-```
-
-指令沒有輸出，全部成功結束。
+**執行結果**：指令沒有輸出，全部成功結束。
 
 ## 5. 以唯讀的 robot 帳號登入 Harbor
 
@@ -158,7 +140,6 @@ podman login --password-stdin -u 'robot$dockerhub+client-pull' harbor.example.in
 **執行結果**
 
 ```output
-$ podman login --password-stdin -u 'robot$dockerhub+client-pull' harbor.example.internal < ~/harbor-client/robot-client-pull
 Login Succeeded!
 ```
 
@@ -224,7 +205,6 @@ podman pull harbor.example.internal/dockerhub/library/alpine:3.21
 **執行結果**
 
 ```output
-$ podman pull harbor.example.internal/dockerhub/library/alpine:3.21
 Trying to pull harbor.example.internal/dockerhub/library/alpine:3.21...
 Getting image source signatures
 Copying blob sha256:871d48e9bf6b789a439a4a19c1e152009924d818e60f7c51e498573223cd7cda
@@ -280,10 +260,8 @@ podman pull harbor.example.internal/dockerhub/library/alpine:3.21
 **執行結果**
 
 ```output
-$ podman rmi harbor.example.internal/dockerhub/library/alpine:3.21
 Untagged: harbor.example.internal/dockerhub/library/alpine:3.21
 Deleted: e50d940e9d2c4d81e5b3506b2ed87bfc7e91267b36ff016eb4b4cb21c39a3331
-$ podman pull harbor.example.internal/dockerhub/library/alpine:3.21
 Trying to pull harbor.example.internal/dockerhub/library/alpine:3.21...
 Getting image source signatures
 Copying blob sha256:871d48e9bf6b789a439a4a19c1e152009924d818e60f7c51e498573223cd7cda
@@ -359,10 +337,8 @@ podman pull harbor.example.internal/dockerhub/library/alpine:3.21
 **執行結果**
 
 ```output
-$ podman rmi harbor.example.internal/dockerhub/library/alpine:3.21
 Untagged: harbor.example.internal/dockerhub/library/alpine:3.21
 Deleted: e50d940e9d2c4d81e5b3506b2ed87bfc7e91267b36ff016eb4b4cb21c39a3331
-$ podman pull harbor.example.internal/dockerhub/library/alpine:3.21
 Trying to pull harbor.example.internal/dockerhub/library/alpine:3.21...
 Getting image source signatures
 Copying blob sha256:871d48e9bf6b789a439a4a19c1e152009924d818e60f7c51e498573223cd7cda
@@ -426,10 +402,8 @@ podman pull harbor.example.internal/dockerhub/library/alpine:3.21
 **執行結果**
 
 ```output
-$ podman rmi harbor.example.internal/dockerhub/library/alpine:3.21
 Untagged: harbor.example.internal/dockerhub/library/alpine:3.21
 Deleted: e50d940e9d2c4d81e5b3506b2ed87bfc7e91267b36ff016eb4b4cb21c39a3331
-$ podman pull harbor.example.internal/dockerhub/library/alpine:3.21
 Trying to pull harbor.example.internal/dockerhub/library/alpine:3.21...
 Getting image source signatures
 Copying blob sha256:871d48e9bf6b789a439a4a19c1e152009924d818e60f7c51e498573223cd7cda
@@ -486,10 +460,8 @@ podman pull harbor.example.internal/dockerhub/library/alpine:3.21
 **執行結果**
 
 ```output
-$ podman rmi harbor.example.internal/dockerhub/library/alpine:3.21
 Untagged: harbor.example.internal/dockerhub/library/alpine:3.21
 Deleted: e50d940e9d2c4d81e5b3506b2ed87bfc7e91267b36ff016eb4b4cb21c39a3331
-$ podman pull harbor.example.internal/dockerhub/library/alpine:3.21
 Trying to pull harbor.example.internal/dockerhub/library/alpine:3.21...
 Getting image source signatures
 Copying blob sha256:871d48e9bf6b789a439a4a19c1e152009924d818e60f7c51e498573223cd7cda
@@ -514,7 +486,6 @@ podman pull harbor.example.internal/dockerhub/library/redis:7.4-alpine 2>&1 | gr
 **執行結果**
 
 ```output
-$ podman pull harbor.example.internal/dockerhub/library/redis:7.4-alpine 2>&1 | grep "not found"
 time="2026-12-16T06:51:53Z" level=warning msg="Failed, retrying in 1s ... (1/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/redis:7.4-alpine: reading manifest 7.4-alpine in harbor.example.internal/dockerhub/library/redis: unknown: repository dockerhub/library/redis not found"
 time="2026-12-16T06:51:54Z" level=warning msg="Failed, retrying in 1s ... (2/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/redis:7.4-alpine: reading manifest 7.4-alpine in harbor.example.internal/dockerhub/library/redis: unknown: repository dockerhub/library/redis not found"
 time="2026-12-16T06:51:55Z" level=warning msg="Failed, retrying in 1s ... (3/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/redis:7.4-alpine: reading manifest 7.4-alpine in harbor.example.internal/dockerhub/library/redis: unknown: repository dockerhub/library/redis not found"
@@ -564,7 +535,6 @@ podman pull harbor.example.internal/dockerhub/library/httpd:2.4-alpine
 **執行結果**
 
 ```output
-$ podman pull harbor.example.internal/dockerhub/library/nginx:1.27-alpine
 Trying to pull harbor.example.internal/dockerhub/library/nginx:1.27-alpine...
 Getting image source signatures
 Copying blob sha256:197eb75867ef4fcecd4724f17b0972ab0489436860a594a9445f8eaff8155053
@@ -578,7 +548,6 @@ Copying blob sha256:39c2ddfd6010082a4a646e7ca44e95aca9bf3eaebc00f17f7ccc2954004f
 Copying config sha256:6769dc3a703c719c1d2756bda113659be28ae16cf0da58dd5fd823d6b9a050ea
 Writing manifest to image destination
 6769dc3a703c719c1d2756bda113659be28ae16cf0da58dd5fd823d6b9a050ea
-$ podman pull harbor.example.internal/dockerhub/library/httpd:2.4-alpine
 Trying to pull harbor.example.internal/dockerhub/library/httpd:2.4-alpine...
 Getting image source signatures
 Copying blob sha256:b47bafccc78dfac2ff7e77febd3de5663479908bb9afeaf28785a49965461dd5
@@ -643,10 +612,8 @@ podman pull harbor.example.internal/dockerhub/library/nginx:1.27-alpine 2>&1 | g
 **執行結果**
 
 ```output
-$ podman rmi harbor.example.internal/dockerhub/library/nginx:1.27-alpine
 Untagged: harbor.example.internal/dockerhub/library/nginx:1.27-alpine
 Deleted: 6769dc3a703c719c1d2756bda113659be28ae16cf0da58dd5fd823d6b9a050ea
-$ podman pull harbor.example.internal/dockerhub/library/nginx:1.27-alpine 2>&1 | grep "not found"
 time="2026-12-16T06:53:35Z" level=warning msg="Failed, retrying in 1s ... (1/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/nginx:1.27-alpine: reading manifest 1.27-alpine in harbor.example.internal/dockerhub/library/nginx: unknown: artifact dockerhub/library/nginx:1.27-alpine not found"
 time="2026-12-16T06:53:36Z" level=warning msg="Failed, retrying in 1s ... (2/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/nginx:1.27-alpine: reading manifest 1.27-alpine in harbor.example.internal/dockerhub/library/nginx: unknown: artifact dockerhub/library/nginx:1.27-alpine not found"
 time="2026-12-16T06:53:37Z" level=warning msg="Failed, retrying in 1s ... (3/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/nginx:1.27-alpine: reading manifest 1.27-alpine in harbor.example.internal/dockerhub/library/nginx: unknown: artifact dockerhub/library/nginx:1.27-alpine not found"
@@ -694,7 +661,6 @@ podman pull harbor.example.internal/dockerhub/library/nginx:1.27-alpine 2>&1 | g
 **執行結果**
 
 ```output
-$ podman pull harbor.example.internal/dockerhub/library/nginx:1.27-alpine 2>&1 | grep "not found"
 time="2026-12-16T06:54:23Z" level=warning msg="Failed, retrying in 1s ... (1/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/nginx:1.27-alpine: reading manifest 1.27-alpine in harbor.example.internal/dockerhub/library/nginx: unknown: artifact dockerhub/library/nginx:1.27-alpine not found"
 time="2026-12-16T06:54:24Z" level=warning msg="Failed, retrying in 1s ... (2/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/nginx:1.27-alpine: reading manifest 1.27-alpine in harbor.example.internal/dockerhub/library/nginx: unknown: artifact dockerhub/library/nginx:1.27-alpine not found"
 time="2026-12-16T06:54:25Z" level=warning msg="Failed, retrying in 1s ... (3/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/nginx:1.27-alpine: reading manifest 1.27-alpine in harbor.example.internal/dockerhub/library/nginx: unknown: artifact dockerhub/library/nginx:1.27-alpine not found"
@@ -751,10 +717,8 @@ podman pull harbor.example.internal/dockerhub/library/httpd:2.4-alpine 2>&1 | gr
 **執行結果**
 
 ```output
-$ podman rmi harbor.example.internal/dockerhub/library/httpd:2.4-alpine
 Untagged: harbor.example.internal/dockerhub/library/httpd:2.4-alpine
 Deleted: b6310a2ef5721e02f01f1a3480986e2811c4ea1ca7cc9e5cc922e79d83a5e74a
-$ podman pull harbor.example.internal/dockerhub/library/httpd:2.4-alpine 2>&1 | grep "not found"
 time="2026-12-16T06:55:11Z" level=warning msg="Failed, retrying in 1s ... (1/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/httpd:2.4-alpine: reading manifest 2.4-alpine in harbor.example.internal/dockerhub/library/httpd: unknown: repository dockerhub/library/httpd not found"
 time="2026-12-16T06:55:12Z" level=warning msg="Failed, retrying in 1s ... (2/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/httpd:2.4-alpine: reading manifest 2.4-alpine in harbor.example.internal/dockerhub/library/httpd: unknown: repository dockerhub/library/httpd not found"
 time="2026-12-16T06:55:13Z" level=warning msg="Failed, retrying in 1s ... (3/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/httpd:2.4-alpine: reading manifest 2.4-alpine in harbor.example.internal/dockerhub/library/httpd: unknown: repository dockerhub/library/httpd not found"
@@ -775,14 +739,12 @@ podman run --rm harbor.example.internal/dockerhub/redhat/ubi10:10.3 cat /etc/red
 **執行結果**
 
 ```output
-$ podman pull harbor.example.internal/dockerhub/redhat/ubi10:10.3
 Trying to pull harbor.example.internal/dockerhub/redhat/ubi10:10.3...
 Getting image source signatures
 Copying blob sha256:c3a51ec19ec49072b4c84d47ebcbc1ce8278991da5d6adddec4c4a7597fc5a01
 Copying config sha256:0a3962d45be9b436f0f50b188e8626384f2e9b5f45ad73e66e68e4a04fd8e482
 Writing manifest to image destination
 0a3962d45be9b436f0f50b188e8626384f2e9b5f45ad73e66e68e4a04fd8e482
-$ podman run --rm harbor.example.internal/dockerhub/redhat/ubi10:10.3 cat /etc/redhat-release
 Red Hat Enterprise Linux release 10.3 (Coughlan)
 ```
 
@@ -799,7 +761,6 @@ podman pull harbor.example.internal/dockerhub/redhat/ubi10:latest 2>&1 | grep "n
 **執行結果**
 
 ```output
-$ podman pull harbor.example.internal/dockerhub/redhat/ubi10:latest 2>&1 | grep "not found"
 time="2026-12-16T06:55:17Z" level=warning msg="Failed, retrying in 1s ... (1/3). Error: initializing source docker://harbor.example.internal/dockerhub/redhat/ubi10:latest: reading manifest latest in harbor.example.internal/dockerhub/redhat/ubi10: unknown: artifact dockerhub/redhat/ubi10:latest not found"
 time="2026-12-16T06:55:18Z" level=warning msg="Failed, retrying in 1s ... (2/3). Error: initializing source docker://harbor.example.internal/dockerhub/redhat/ubi10:latest: reading manifest latest in harbor.example.internal/dockerhub/redhat/ubi10: unknown: artifact dockerhub/redhat/ubi10:latest not found"
 time="2026-12-16T06:55:19Z" level=warning msg="Failed, retrying in 1s ... (3/3). Error: initializing source docker://harbor.example.internal/dockerhub/redhat/ubi10:latest: reading manifest latest in harbor.example.internal/dockerhub/redhat/ubi10: unknown: artifact dockerhub/redhat/ubi10:latest not found"
@@ -819,7 +780,6 @@ podman pull harbor.example.internal/dockerhub/redhat/ubi9:9.9 2>&1 | grep "not f
 **執行結果**
 
 ```output
-$ podman pull harbor.example.internal/dockerhub/redhat/ubi9:9.9 2>&1 | grep "not found"
 time="2026-12-16T06:55:20Z" level=warning msg="Failed, retrying in 1s ... (1/3). Error: initializing source docker://harbor.example.internal/dockerhub/redhat/ubi9:9.9: reading manifest 9.9 in harbor.example.internal/dockerhub/redhat/ubi9: unknown: repository dockerhub/redhat/ubi9 not found"
 time="2026-12-16T06:55:21Z" level=warning msg="Failed, retrying in 1s ... (2/3). Error: initializing source docker://harbor.example.internal/dockerhub/redhat/ubi9:9.9: reading manifest 9.9 in harbor.example.internal/dockerhub/redhat/ubi9: unknown: repository dockerhub/redhat/ubi9 not found"
 time="2026-12-16T06:55:22Z" level=warning msg="Failed, retrying in 1s ... (3/3). Error: initializing source docker://harbor.example.internal/dockerhub/redhat/ubi9:9.9: reading manifest 9.9 in harbor.example.internal/dockerhub/redhat/ubi9: unknown: repository dockerhub/redhat/ubi9 not found"
@@ -841,7 +801,6 @@ podman pull harbor.example.internal/dockerhub/alpine:3.21
 **執行結果**
 
 ```output
-$ podman pull harbor.example.internal/dockerhub/alpine:3.21
 Trying to pull harbor.example.internal/dockerhub/alpine:3.21...
 Getting image source signatures
 Copying blob sha256:871d48e9bf6b789a439a4a19c1e152009924d818e60f7c51e498573223cd7cda
@@ -866,7 +825,6 @@ podman pull harbor.example.internal/dockerhub/library/alpine:0.0-nonexistent 2>&
 **執行結果**
 
 ```output
-$ podman pull harbor.example.internal/dockerhub/library/alpine:0.0-nonexistent 2>&1 | grep "not found"
 time="2026-12-16T06:55:25Z" level=warning msg="Failed, retrying in 1s ... (1/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/alpine:0.0-nonexistent: reading manifest 0.0-nonexistent in harbor.example.internal/dockerhub/library/alpine: unknown: resource not found: repo dockerhub/library/alpine, tag 0.0-nonexistent not found"
 time="2026-12-16T06:55:27Z" level=warning msg="Failed, retrying in 1s ... (2/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/alpine:0.0-nonexistent: reading manifest 0.0-nonexistent in harbor.example.internal/dockerhub/library/alpine: unknown: resource not found: repo dockerhub/library/alpine, tag 0.0-nonexistent not found"
 time="2026-12-16T06:55:29Z" level=warning msg="Failed, retrying in 1s ... (3/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/alpine:0.0-nonexistent: reading manifest 0.0-nonexistent in harbor.example.internal/dockerhub/library/alpine: unknown: resource not found: repo dockerhub/library/alpine, tag 0.0-nonexistent not found"
@@ -889,8 +847,6 @@ podman pull harbor.example.internal/dockerhub/redhat/ubi10@$D
 **執行結果**
 
 ```output
-$ D=$(curl -s https://hub.docker.com/v2/repositories/redhat/ubi10/tags/10.3 | grep -o 'sha256:[0-9a-f]*' | tail -n 1)
-$ podman pull harbor.example.internal/dockerhub/redhat/ubi10@$D
 Trying to pull harbor.example.internal/dockerhub/redhat/ubi10@sha256:0edef6e6b251ed736c36d5d323c8032feddda439a6159a68ff5e6400e04394b8...
 Getting image source signatures
 Copying blob sha256:c3a51ec19ec49072b4c84d47ebcbc1ce8278991da5d6adddec4c4a7597fc5a01
@@ -916,8 +872,6 @@ podman pull harbor.example.internal/dockerhub/redhat/ubi10@$D
 **執行結果**
 
 ```output
-$ D=$(curl -s https://hub.docker.com/v2/repositories/redhat/ubi10/tags/10.2 | grep -o 'sha256:[0-9a-f]*' | tail -n 1)
-$ podman pull harbor.example.internal/dockerhub/redhat/ubi10@$D
 Trying to pull harbor.example.internal/dockerhub/redhat/ubi10@sha256:65201965dbdf33aecf3796ba454684be29083708fadb6335507b86a56d2df06c...
 Getting image source signatures
 Copying blob sha256:5bae8acd68bd202103786138072a2ea031f40eb5b0fa68a6926d302e1de82daa
@@ -946,9 +900,5 @@ sudo userdel -r pulltest
 **執行結果**
 
 ```output
-$ sudo loginctl disable-linger pulltest
-$ sudo loginctl terminate-user pulltest
-$ sleep 5
-$ sudo userdel -r pulltest
 userdel: pulltest mail spool (/var/mail/pulltest) not found
 ```
