@@ -155,6 +155,43 @@ def summary(t):
     head = re.sub(r"^驗證結果：", "", lines[0])
     return "\n:::tip 驗證結果\n**" + head + "**\n" + "\n".join(lines[1:]) + "\n:::\n"
 
+def run_output(run):
+    """混合章節的實際執行結果：取該 run 腳本最近一次全部通過的錄影文字檔，回傳 (檔案, {步驟: [行]})。
+    錄影裡每一步夾在「===== 第 N 步（…）」與「PASS: step N」之間；bash -v 讀 profile 印出的 which 函式不算結果"""
+    name = pathlib.Path(run).stem
+    def order(f):
+        a = re.search(r"-a(\d+)\.txt$", f.name)
+        return (f.parent.name, int(a.group(1)) if a else 1)
+    runs = [f for f in (SRC / "ui-shots" / "evidence").glob(f"*/{name}*.txt")
+            if re.fullmatch(rf"{re.escape(name)}(-a\d+)?\.txt", f.name) and "\nPASS: all " in f.read_text(encoding="utf-8")]
+    if not runs:
+        sys.exit(f"{run}: 找不到全部通過的錄影")
+    f = max(runs, key=order)
+    steps, cur, skip = {}, None, False
+    for l in f.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^===== 第 (\d+) 步", l)
+        if m:
+            cur = m.group(1); steps[cur] = []
+            continue
+        if cur is None:
+            continue
+        if l.startswith(f"PASS: step {cur} "):
+            cur = None
+        elif l.startswith("which () {"):
+            skip = True
+        elif skip:
+            skip = l != "}"
+        else:
+            steps[cur].append(l)
+    return f, steps
+
+def output_block(lines, code):
+    """指令行前面加「$ 」，和輸出區分；沒有任何輸出時註明"""
+    cmds = {c.strip() for c in code.splitlines()}
+    body = [("$ " + l if l.strip() in cmds else l) for l in lines]
+    note = "" if any(l.strip() not in cmds for l in lines) else "\n指令沒有輸出，全部成功結束。\n"
+    return "**執行結果**\n\n```output\n" + "\n".join(body) + "\n```\n" + note
+
 def step_page(path, chapter, pos, comp_title, local):
     t = path.read_text(encoding="utf-8")
     m = meta(t.splitlines())
@@ -174,6 +211,10 @@ def step_page(path, chapter, pos, comp_title, local):
            # 公開版已把內部名稱換成範例值，照抄會找不到檔案或主機
            + ":::caution 範例值\n本頁的主機名稱、IP，以及含內部名稱的檔名（例如 `example.internal`、`10.0.0.x`、`internal-root-ca.crt`）"
              "都是替換過的範例值。照做時請換成你環境的實際值，並在「執行位置」指定的主機上執行。\n:::\n"]
+    rec, outputs = run_output(m["run"]) if m.get("run") else (None, {})
+    if rec:
+        out.append(f":::note 執行結果\n每個指令步驟下方的「執行結果」是錄影存證 `{rec.relative_to(SRC)}` 的原文，"
+                   "`$ ` 開頭的是指令，其餘是輸出；網頁步驟的結果看截圖。\n:::\n")
     for num, desc, code, params in parse_steps(t):
         out.append(f"## {num}. {md_escape(desc[0])}\n")
         if len(desc) > 1:
@@ -182,6 +223,8 @@ def step_page(path, chapter, pos, comp_title, local):
             out.append(f"```bash\n{code}\n```\n")
         if params:
             out.append("\n".join(f"- {md_inline(x)}" for x in params) + "\n")
+        if code and num in outputs:
+            out.append(output_block(outputs[num], code))
         for img, cap in SHOTS.get((f"{path.parent.parent.name}/{path.stem}", num), []):
             dest = OUT / path.parent.parent.name / "img" / img.name
             dest.parent.mkdir(parents=True, exist_ok=True)
