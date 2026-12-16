@@ -1,6 +1,6 @@
 ---
 title: "Nexus Repository 維運與疑難排解"
-source_sha256: b7e2b011b999
+source_sha256: e4945c2ed854
 sidebar_position: 99
 ---
 
@@ -110,6 +110,7 @@ curl --cacert root_ca.crt -u <帳號> -O \
 - 移出白名單的 image，Harbor 仍留著副本，但不再提供給 client。
 - 只允許單一 tag 時，client 仍可用 digest（`@sha256:...`）拉取同一個 image 的其他版本。
 - **停用**：`dockerhub-proxy` 的 Routing Rule 改選 None 後按 Save。
+- **驗證**：第 13 章在乾淨的 client 逐一驗證各種快取狀態與白名單情境，可重複執行，結束時刪除測試帳號。
 
 ### Trivy 資料庫 proxy
 

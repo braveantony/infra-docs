@@ -201,9 +201,10 @@ flowchart TD
 - **前提**：步驟 5 完成。
 - **目錄**：Nexus Repository
 
-<!-- chapters:nexus:12-12 -->
+<!-- chapters:nexus:12-13 -->
 
 - [第 12 章 限制可拉取的 Docker Hub image](nexus/12-allowlist.md)
+- [第 13 章 在乾淨的 client 驗證 Docker Hub 白名單](nexus/13-allowlist-client.md)
 
 <!-- end chapters -->
 
