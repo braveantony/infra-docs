@@ -68,8 +68,10 @@ Harbor 所在的容器網路被防火牆限制：只能連到 Nexus 的 443 埠�
 ```mermaid
 flowchart LR
   client["Client"] -- "pull" --> harbor["Harbor<br/>Proxy Cache"]
-  harbor -- "pull" --> rule{"Nexus<br/>Routing Rule"}
-  rule -- "在白名單" --> nexus["Nexus<br/>Proxy Repository"]
+  subgraph N["Nexus"]
+    rule{"Routing Rule"} -- "在白名單" --> nexus["Proxy Repository"]
+  end
+  harbor -- "pull" --> rule
   rule -- "不在白名單" --> deny["拒絕"]
   nexus -- "pull" --> hub[("Docker Hub")]
 ```
