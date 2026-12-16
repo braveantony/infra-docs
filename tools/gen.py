@@ -5,6 +5,8 @@ import hashlib, html, json, re, shutil, sys, pathlib
 
 SRC = pathlib.Path(sys.argv[1])
 OUT = pathlib.Path(__file__).resolve().parent.parent / "docs"
+# 手寫的步驟補充說明（含圖）：notes/<元件>/<章檔名>/<步驟>.md，第一行 <!-- step: 步驟標題 --> 必須和步驟標題相同
+NOTES = pathlib.Path(__file__).resolve().parent.parent / "notes"
 
 # 遮蔽規則：內部網域、IP、帳號一律換成文件用的範例值（順序重要：長的先換）
 SANITIZE = [
@@ -223,6 +225,12 @@ def step_page(path, chapter, pos, comp_title, local):
             out.append("\n".join(f"- {md_inline(x)}" for x in params) + "\n")
         if code and num in outputs:
             out.append(output_block(outputs[num], code))
+        note = NOTES / path.parent.parent.name / path.stem / f"{num}.md"
+        if note.exists():
+            head, body = note.read_text(encoding="utf-8").split("\n", 1)
+            if head != f"<!-- step: {desc[0]} -->":
+                sys.exit(f"{note}: 第一行應為 <!-- step: {desc[0]} -->，步驟編號或標題已變更")
+            out.append(body)
         for img, cap in SHOTS.get((f"{path.parent.parent.name}/{path.stem}", num), []):
             dest = OUT / path.parent.parent.name / "img" / img.name
             dest.parent.mkdir(parents=True, exist_ok=True)
