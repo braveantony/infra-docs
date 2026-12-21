@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """由 Infra repo 中實際驗證過的指令檔與手冊產生 Docusaurus 文件，並遮蔽內部資訊。
 用法: python3 -I tools/gen.py <Infra repo 路徑>"""
-import hashlib, html, json, re, shutil, sys, pathlib
+import datetime, hashlib, html, json, re, shutil, sys, pathlib
 
 SRC = pathlib.Path(sys.argv[1])
 OUT = pathlib.Path(__file__).resolve().parent.parent / "docs"
@@ -301,6 +301,43 @@ def fill_sop_chapters(docs):
     sop.write_text(s2, encoding="utf-8")
 
 
+# 依標題開頭分類：準備與收尾、修補紀錄；其餘是驗證本身
+PREP = ("驗證工具", "驗證準備", "驗證前置", "驗證結束", "刪除", "從零重跑", "還原演練收尾")
+FIX = ("修正", "修補")
+
+
+def last_pass(comp, stem):
+    """最近一次通過的日期（台灣時間）：所有錄影中結尾為 exit=0 的最新 RUN_ID；沒有就回傳空字串"""
+    runs = []
+    for txt in (SRC / comp / "evidence").glob(f"*/{stem}*.txt"):
+        if re.fullmatch(rf"{re.escape(stem)}(-a\d+)?", txt.stem) and txt.read_text(encoding="utf-8").rstrip().endswith("exit=0"):
+            runs.append(txt.parent.name)
+    if not runs:
+        return ""
+    t = datetime.datetime.strptime(max(runs), "%Y%m%dT%H%M%SZ") + datetime.timedelta(hours=8)
+    return t.strftime("%Y-%m-%d")
+
+
+def verification_page(rows):
+    out = ["---\ntitle: 驗證項目一覽\nsidebar_position: 40\n---\n", "# 驗證項目一覽\n",
+           "這頁列出每個元件實際驗證過哪些行為、在哪台主機執行，以及最近一次通過的日期。"
+           "每份驗證腳本都在實機上以 asciinema 錄影執行，失敗後重跑會另存新檔，失敗紀錄也保留。"
+           "清單由驗證腳本的標題與錄影紀錄自動產生。\n"]
+    for comp in dict.fromkeys(r[0] for r in rows):
+        out.append(f"## {comp}\n")
+        groups = {"驗證": [], "準備與收尾": [], "修補紀錄": []}
+        for _, script, title, host, user, passed in (r for r in rows if r[0] == comp):
+            kind = "修補紀錄" if title.startswith(FIX) else "準備與收尾" if title.startswith(PREP) else "驗證"
+            text = re.sub(r"^驗證[：:]\s*", "", title) if kind == "驗證" else title
+            status = f"最近一次通過 {passed}" if passed else "**沒有通過的紀錄**"
+            groups[kind].append(f"- {md_escape(text)}\n  - {status}，在 {host} 以 {user} 執行：`{script}`")
+        for kind, items in groups.items():
+            if items:
+                out.append(f"### {kind}\n")
+                out.append("\n".join(items) + "\n")
+    return "\n".join(out)
+
+
 def main():
     verify_rows = []
     for comp, comp_title, cpos in COMPONENTS:
@@ -319,14 +356,12 @@ def main():
             pos += 1
         for v in sorted((SRC / comp / "verify").glob("v*.sh")):
             m = meta(v.read_text(encoding="utf-8").splitlines())
-            verify_rows.append((comp_title, v.name, m.get("title", ""), m.get("host", ""), m.get("user", "")))
-    vt = ["---\ntitle: 驗證項目一覽\nsidebar_position: 40\n---\n", "# 驗證項目一覽\n",
-          "每一份驗證腳本都在實機上以 asciinema 錄影執行，輸出轉成純文字保存；失敗後重跑會另存新檔，不覆蓋前次紀錄。"
-          "下表由驗證腳本的標題自動產生。\n",
-          "| 元件 | 腳本 | 驗證內容 | 主機 | 身分 |", "|---|---|---|---|---|"]
-    for r in verify_rows:
-        vt.append("| " + " | ".join(md_escape(x).replace("|", "\\|") for x in r) + " |")
-    (OUT / "verification.md").write_text(clean("\n".join(vt)) + "\n", encoding="utf-8")
+            host = m.get("host", "")
+            # host: local 代表在執行錄影的主機上跑，也就是 Harbor 主機
+            runner = meta((SRC / "harbor" / "manual-head.txt").read_text(encoding="utf-8").splitlines())["local"]
+            verify_rows.append((comp_title, v.name, m.get("title", ""), runner if host == "local" else host,
+                                m.get("user", ""), last_pass(comp, v.stem)))
+    (OUT / "verification.md").write_text(clean(verification_page(verify_rows)) + "\n", encoding="utf-8")
     # 以解碼 HTML 字元參照後的內容檢查，編碼過的內部名稱也抓得到
     bad = [str(p) for p in OUT.rglob("*.md*") if LEAK.search(html.unescape(p.read_text(encoding="utf-8")))]
     if bad:
