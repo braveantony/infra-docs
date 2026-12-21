@@ -8,22 +8,11 @@ OUT = pathlib.Path(__file__).resolve().parent.parent / "docs"
 # 手寫的步驟補充說明（含圖）：notes/<元件>/<章檔名>/<步驟>.md（分段的章節用「段落序號.步驟編號」，例如 2.26.md），第一行 <!-- step: 步驟標題 --> 必須和步驟標題相同
 NOTES = pathlib.Path(__file__).resolve().parent.parent / "notes"
 
-# 遮蔽規則：內部網域、IP、帳號一律換成文件用的範例值（順序重要：長的先換）
-SANITIZE = [
-    (r"dockerhub\.snexus\.REDACTED\.com", "dockerhub.nexus.example.internal"),
-    (r"snexus\.REDACTED\.com", "nexus.example.internal"),
-    (r"sharbor\.REDACTED\.com", "harbor.example.internal"),
-    (r"ca\.REDACTED\.com", "ca.example.internal"),
-    (r"harbor-pull@REDACTED\.com", "harbor-pull@example.internal"),
-    (r"REDACTED-root-ca", "internal-root-ca"),
-    (r"REDACTED\.com", "example.internal"),
-    (r"REDACTED Internal CA", "Example Internal CA"),
-    (r"REDACTED", "example"),
-    (r"REDACTED\.", "10.0.0."),
-    (r"\bREDACTED\b", "ops"),
-    (r"braveantony", "your-org"),
-]
-LEAK = re.compile(r"REDACTED|REDACTED|REDACTED|braveantony|REDACTED", re.I)
+# 遮蔽規則放在私有的 Infra repo（tools/docs-redact.json），公開 repo 不留內部名稱：
+# sanitize 依序把內部網域、IP、帳號換成範例值（長的先換）；leak 是產生後仍出現就中止的樣式
+_REDACT = json.loads((SRC / "tools" / "docs-redact.json").read_text(encoding="utf-8"))
+SANITIZE = [tuple(x) for x in _REDACT["sanitize"]]
+LEAK = re.compile(_REDACT["leak"], re.I)
 
 def clean(s):
     for a, b in SANITIZE:

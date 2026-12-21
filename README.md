@@ -10,7 +10,8 @@ Step CA + Harbor + Nexus 建置與維運手冊的 Docusaurus 網站，發布於 
 
 ```bash
 python3 -I tools/gen.py <Infra repo 路徑>   # 產生頁面，並遮蔽內部主機名稱、IP 與帳號；有殘留就失敗
+                                         # 遮蔽規則在 Infra repo 的 tools/docs-redact.json，不放在這個公開 repo
 npm ci && npm run build
 ```
 
-推送到 `main` 後，GitHub Actions 會再檢查一次是否殘留內部識別資訊，然後建置並部署到 GitHub Pages。
+推送到 `main` 後，GitHub Actions 會再檢查一次是否殘留內部識別資訊，然後建置並部署到 GitHub Pages。檢查用的樣式存在 repository secret `LEAK_PATTERN`；沒有設定時，部署會失敗。

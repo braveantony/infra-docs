@@ -21,7 +21,9 @@ jobs:
           cache: npm
       - run: npm ci
       - name: 確認沒有內部識別資訊
-        run: "! grep -rEi 'REDACTED|REDACTED|REDACTED|REDACTED' docs"
+        env:
+          LEAK_PATTERN: ${{ secrets.LEAK_PATTERN }}
+        run: test -n "$LEAK_PATTERN" && ! grep -rEiq "$LEAK_PATTERN" docs
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
