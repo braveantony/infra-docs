@@ -1,6 +1,10 @@
 :root { --ifm-color-primary: #2e6db4; --ifm-color-primary-dark: #2963a2; --ifm-color-primary-darker: #275d99; --ifm-color-primary-darkest: #204d7e; --ifm-color-primary-light: #3e7cc4; --ifm-color-primary-lighter: #4884c7; --ifm-color-primary-lightest: #659acf; --ifm-code-font-size: 92%; }
 [data-theme='dark'] { --ifm-color-primary: #6aa6e8; }
+/* 標題大小依層級遞減：h2 縮小給步驟標題用，h3 以下跟著縮，避免子標題比上層大 */
 .markdown h2 { font-size: 1.25rem; }
+.markdown h3 { font-size: 1.125rem; }
+.markdown h4 { font-size: 1.05rem; }
+.markdown h5 { font-size: 1rem; }
 
 /* Mermaid 圖：一般顯示時撐滿內容寬度，點一下全螢幕放大（圖層由 src/clientModules/mermaidZoom.js 建立） */
 .docusaurus-mermaid-container { cursor: zoom-in; text-align: center; }

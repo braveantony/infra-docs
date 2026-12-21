@@ -11,41 +11,43 @@ sidebar_position: 13
 - 白名單內的 image 一律拉得到，不論 Harbor、Nexus 有沒有快取
 - 白名單外的 image 一律被擋，即使 Harbor 或 Nexus 已經有快取
 - 白名單的增減立即生效，不用重啟 Nexus 或 Harbor
-- ⚠️ 唯一的漏洞：知道其他版本的 digest，就能繞過「只允許單一 tag」的限制（第 32 步）
+- ⚠️ 唯一的漏洞：知道其他版本的 digest，就能繞過「只允許單一 tag」的限制（第 26 項）
+
+以下的「第 N 項」是下方「驗證項目」的編號。
 
 白名單內：不論快取狀態都拉得到
 
-- ✅ Harbor 與 Nexus 都有快取：拉得到（第 10 步）
-- ✅ Harbor 與 Nexus 都沒有快取：拉得到（第 12 步）
-- ✅ 只有 Harbor 有快取：拉得到（第 14 步）
-- ✅ 只有 Nexus 有快取：拉得到（第 16 步）
+- ✅ Harbor 與 Nexus 都有快取：拉得到（第 4 項）
+- ✅ Harbor 與 Nexus 都沒有快取：拉得到（第 6 項）
+- ✅ 只有 Harbor 有快取：拉得到（第 8 項）
+- ✅ 只有 Nexus 有快取：拉得到（第 10 項）
 
 白名單外：不論快取狀態都被擋，回 not found
 
-- ⛔ Harbor 與 Nexus 都有快取：not found（第 21 步）
-- ⛔ Harbor 與 Nexus 都沒有快取：not found（第 17 步）
-- ⛔ 只有 Harbor 有快取：not found（第 23 步）
-- ⛔ 只有 Nexus 有快取：not found（第 25 步）
+- ⛔ Harbor 與 Nexus 都有快取：not found（第 15 項）
+- ⛔ Harbor 與 Nexus 都沒有快取：not found（第 11 項）
+- ⛔ 只有 Harbor 有快取：not found（第 17 項）
+- ⛔ 只有 Nexus 有快取：not found（第 19 項）
 
 其他情境
 
-- ⛔ 沒有登入 Harbor 就拉取 alpine:3.21：Harbor 回 unauthorized（第 3 步）
+- ⛔ 沒有登入 Harbor 就拉取 alpine:3.21：Harbor 回 unauthorized（第 1 項）
   - dockerhub 是不公開的 Proxy Cache 專案，必須先用 robot 帳號登入才能拉取
-- ✅ 把 nginx、httpd 加進白名單後，馬上拉取 nginx:1.27-alpine 與 httpd:2.4-alpine：都拉得到（第 19 步）
+- ✅ 把 nginx、httpd 加進白名單後，馬上拉取 nginx:1.27-alpine 與 httpd:2.4-alpine：都拉得到（第 13 項）
   - 白名單改完立即生效，不用重啟 Nexus 或 Harbor
-- ✅ 拉取 redhat/ubi10:10.3：拉得到，也能執行（第 26 步）
+- ✅ 拉取 redhat/ubi10:10.3：拉得到，也能執行（第 20 項）
   - 白名單對 redhat/ubi10 只允許 10.3 這一個 tag
-- ⛔ 拉取同一個 image 的其他 tag redhat/ubi10:latest：not found（第 27 步）
+- ⛔ 拉取同一個 image 的其他 tag redhat/ubi10:latest：not found（第 21 項）
   - latest 不是允許的 tag，所以被擋
-- ⛔ 拉取從未加入白名單的 redhat/ubi9:9.9：not found（第 28 步）
-- ✅ 拉取 dockerhub/alpine:3.21，路徑少寫 library/：拉得到（第 29 步）
+- ⛔ 拉取從未加入白名單的 redhat/ubi9:9.9：not found（第 22 項）
+- ✅ 拉取 dockerhub/alpine:3.21，路徑少寫 library/：拉得到（第 23 項）
   - Docker Hub 的官方 image 放在 library/ 底下，平常可以省略不寫；白名單兩種寫法都允許
-- ⛔ 拉取 alpine 一個不存在的 tag 0.0-nonexistent：not found（第 30 步）
+- ⛔ 拉取 alpine 一個不存在的 tag 0.0-nonexistent：not found（第 24 項）
   - alpine 在白名單內，失敗是因為 Docker Hub 上沒有這個 tag
   - 錯誤訊息是 resource not found: ... tag 0.0-nonexistent not found，和被白名單擋下的 repository ... not found 不同
-- ✅ 先向 Docker Hub 查出 ubi10:10.3 的 digest，再用 digest 拉取：拉得到（第 31 步）
+- ✅ 先向 Docker Hub 查出 ubi10:10.3 的 digest，再用 digest 拉取：拉得到（第 25 項）
   - digest 是 image 內容的 sha256 編號；用 digest 拉取，拿到的內容一定和查詢時相同
-- ⚠️ 用同樣方法查出 ubi10:10.2 的 digest 再拉取：也拉得到，這是已知限制（第 32 步）
+- ⚠️ 用同樣方法查出 ubi10:10.2 的 digest 再拉取：也拉得到，這是已知限制（第 26 項）
   - 拉取多平台 image 時，client 會再用 digest 取得各平台的內容，所以白名單必須允許所有 digest
   - 白名單只看網址，分不出某個 digest 屬於哪個 tag，所以知道 digest 就能拉到 10.3 以外的版本
   - 照 tag 拉取 10.2 仍然會被擋；需要嚴格限制版本時，改用 Harbor 一般專案，由管理員複製允許的 image
@@ -59,10 +61,12 @@ sidebar_position: 13
 :::
 
 :::note 執行結果
-每個指令步驟下方的「執行結果」是錄影存證 `ui-shots/evidence/20261216T063807Z/nexus-13-run-a2.txt` 的原文，只列輸出、不重複指令；網頁步驟的結果看截圖。
+每個指令步驟下方的「執行結果」是錄影存證 `ui-shots/evidence/20261221T021347Z/nexus-13-run.txt` 的原文，只列輸出、不重複指令；網頁步驟的結果看截圖。
 :::
 
-## 1. 建立全新的帳號 pulltest，當作乾淨的 client
+## 前置作業
+
+### 1. 建立全新的帳號 pulltest，當作乾淨的 client
 
 
 📍 **執行位置**：client（10.0.0.4），有 sudo 權限的管理帳號
@@ -77,12 +81,12 @@ sudo install -m 600 -o pulltest -g pulltest ~/.ssh/authorized_keys /home/pulltes
 
 - 新帳號沒有信任過 Root CA、沒有登入過 Harbor、沒有任何 image，等同一台全新的 client
 - `enable-linger`：讓 pulltest 有自己的 systemd user session，rootless podman 才能正常運作
-- `authorized_keys`：複製管理帳號的 SSH 公鑰，讓管理員可以在第 4 步把 robot 密碼送到 pulltest
+- `authorized_keys`：複製管理帳號的 SSH 公鑰，讓管理員可以在第 3 步把 robot 密碼送到 pulltest
 - 之後標示「帳號 pulltest」的步驟，都以 pulltest 登入 client 後執行
 
 **執行結果**：指令沒有輸出，全部成功結束。
 
-## 2. 從 Harbor 下載 Root CA，核對指紋後設為信任
+### 2. 從 Harbor 下載 Root CA，核對指紋後設為信任
 
 
 📍 **執行位置**：client（10.0.0.4），帳號 pulltest
@@ -105,26 +109,7 @@ install -D -m 0644 ~/harbor-client/root_ca.crt ~/.config/containers/certs.d/harb
 sha256 Fingerprint=83:55:0A:D9:82:32:21:5A:7E:60:21:29:3B:6B:C2:C8:EF:5C:38:C5:C7:AC:39:27:B1:ED:2C:BF:71:DC:FE:B0
 ```
 
-## 3. 沒有登入就拉取：Harbor 拒絕
-
-
-📍 **執行位置**：client（10.0.0.4），帳號 pulltest
-
-
-```bash
-podman pull harbor.example.internal/dockerhub/library/alpine:3.21 2>&1 | grep unauthorized
-```
-
-- `2>&1 | grep unauthorized`：只顯示錯誤訊息中含 unauthorized 的那一行
-- Proxy Cache 專案不是公開的，沒有登入不能拉取
-
-**執行結果**
-
-```output
-Error: initializing source docker://harbor.example.internal/dockerhub/library/alpine:3.21: reading manifest 3.21 in harbor.example.internal/dockerhub/library/alpine: unauthorized: unauthorized to access repository: dockerhub/library/alpine, action: pull: unauthorized to access repository: dockerhub/library/alpine, action: pull
-```
-
-## 4. 把 robot 密碼交給 client
+### 3. 把 robot 密碼交給 client
 
 
 📍 **執行位置**：Harbor 主機（10.0.0.71），有 sudo 權限的管理帳號
@@ -138,7 +123,7 @@ sudo cat /etc/harbor/secrets/robot-client-pull | ssh pulltest@10.0.0.4 'umask 07
 
 **執行結果**：指令沒有輸出，全部成功結束。
 
-## 5. 以唯讀的 robot 帳號登入 Harbor
+### 4. 以唯讀的 robot 帳號登入 Harbor
 
 
 📍 **執行位置**：client（10.0.0.4），帳號 pulltest
@@ -156,7 +141,7 @@ podman login --password-stdin -u 'robot$dockerhub+client-pull' harbor.example.in
 Login Succeeded!
 ```
 
-## 6. 以 admin 登入 Harbor 網頁
+### 5. 以 admin 登入 Harbor 網頁
 
 
 📍 **執行位置**：管理員電腦的瀏覽器
@@ -168,11 +153,11 @@ Login Succeeded!
 2. Password 輸入 admin 密碼（Harbor 手冊第 5 章產生，存在 /etc/harbor/secrets/admin-password）
 3. 按 LOG IN
 
-![以 admin 登入 Harbor](./img/nexus-13-6-a-login.png)
+![以 admin 登入 Harbor](./img/nexus-13-1.5-a-login.png)
 
 *畫面：以 admin 登入 Harbor*
 
-## 7. 以 admin 登入 Nexus 網頁
+### 6. 以 admin 登入 Nexus 網頁
 
 
 📍 **執行位置**：管理員電腦的瀏覽器
@@ -187,23 +172,50 @@ Login Succeeded!
 5. 按右上角 Switch to Classic UI
 6. 按 Use Classic UI
 
-![首頁開放匿名瀏覽，從右上角登入](./img/nexus-13-7-a-home.png)
+![首頁開放匿名瀏覽，從右上角登入](./img/nexus-13-1.6-a-home.png)
 
 *畫面：首頁開放匿名瀏覽，從右上角登入*
 
-![以 admin 登入 Nexus](./img/nexus-13-7-b-login.png)
+![以 admin 登入 Nexus](./img/nexus-13-1.6-b-login.png)
 
 *畫面：以 admin 登入 Nexus*
 
-![切換到 Classic UI](./img/nexus-13-7-c-classic.png)
+![切換到 Classic UI](./img/nexus-13-1.6-c-classic.png)
 
 *畫面：切換到 Classic UI*
 
-![確認使用 Classic UI](./img/nexus-13-7-d-classic.png)
+![確認使用 Classic UI](./img/nexus-13-1.6-d-classic.png)
 
 *畫面：確認使用 Classic UI*
 
-## 8. 拉取白名單內的 alpine:3.21，讓 Harbor 與 Nexus 都留下快取
+## 驗證項目
+
+### 1. 沒有登入就拉取：Harbor 拒絕
+
+
+📍 **執行位置**：client（10.0.0.4），帳號 pulltest
+
+
+```bash
+podman logout harbor.example.internal
+podman pull harbor.example.internal/dockerhub/library/alpine:3.21 2>&1 | grep unauthorized
+podman login --password-stdin -u 'robot$dockerhub+client-pull' harbor.example.internal < ~/harbor-client/robot-client-pull
+```
+
+- `podman logout`：先登出前置作業第 4 步的登入
+- `2>&1 | grep unauthorized`：只顯示錯誤訊息中含 unauthorized 的那一行
+- Proxy Cache 專案不是公開的，沒有登入不能拉取
+- `podman login`：確認被拒後再登入回來，後面各項都需要登入
+
+**執行結果**
+
+```output
+Removed login credentials for harbor.example.internal
+Error: initializing source docker://harbor.example.internal/dockerhub/library/alpine:3.21: reading manifest 3.21 in harbor.example.internal/dockerhub/library/alpine: unauthorized: unauthorized to access repository: dockerhub/library/alpine, action: pull: unauthorized to access repository: dockerhub/library/alpine, action: pull
+Login Succeeded!
+```
+
+### 2. 拉取白名單內的 alpine:3.21，讓 Harbor 與 Nexus 都留下快取
 
 
 📍 **執行位置**：client（10.0.0.4），帳號 pulltest
@@ -213,7 +225,7 @@ Login Succeeded!
 podman pull harbor.example.internal/dockerhub/library/alpine:3.21
 ```
 
-- 這一步只是準備第 10 步的情境
+- 這一項只是準備第 4 項的情境
 
 **執行結果**
 
@@ -226,7 +238,7 @@ Writing manifest to image destination
 e50d940e9d2c4d81e5b3506b2ed87bfc7e91267b36ff016eb4b4cb21c39a3331
 ```
 
-## 9. 確認 Harbor 與 Nexus 都有 alpine 的快取
+### 3. 確認 Harbor 與 Nexus 都有 alpine 的快取
 
 
 📍 **執行位置**：管理員電腦的瀏覽器
@@ -241,23 +253,23 @@ Harbor 在 client 拉取完成後才在背景寫入快取，列表還沒出現�
 5. 點 dockerhub-proxy
 6. 展開 v2 底下的 library，裡面有 alpine
 
-![Harbor：開啟專案 dockerhub](./img/nexus-13-9-a-harbor.png)
+![Harbor：開啟專案 dockerhub](./img/nexus-13-2.3-a-harbor.png)
 
 *畫面：Harbor：開啟專案 dockerhub*
 
-![Harbor 有 alpine 的快取](./img/nexus-13-9-b-harbor-list.png)
+![Harbor 有 alpine 的快取](./img/nexus-13-2.3-b-harbor-list.png)
 
 *畫面：Harbor 有 alpine 的快取*
 
-![Nexus：瀏覽 dockerhub-proxy](./img/nexus-13-9-c-nexus.png)
+![Nexus：瀏覽 dockerhub-proxy](./img/nexus-13-2.3-c-nexus.png)
 
 *畫面：Nexus：瀏覽 dockerhub-proxy*
 
-![Nexus 有 alpine 的快取](./img/nexus-13-9-d-nexus-tree.png)
+![Nexus 有 alpine 的快取](./img/nexus-13-2.3-d-nexus-tree.png)
 
 *畫面：Nexus 有 alpine 的快取*
 
-## 10. 白名單內、Harbor 與 Nexus 都有快取：拉得到
+### 4. 白名單內、Harbor 與 Nexus 都有快取：拉得到
 
 
 📍 **執行位置**：client（10.0.0.4），帳號 pulltest
@@ -283,7 +295,7 @@ Writing manifest to image destination
 e50d940e9d2c4d81e5b3506b2ed87bfc7e91267b36ff016eb4b4cb21c39a3331
 ```
 
-## 11. 刪除 Harbor 與 Nexus 上 alpine 的快取
+### 5. 刪除 Harbor 與 Nexus 上 alpine 的快取
 
 
 📍 **執行位置**：管理員電腦的瀏覽器
@@ -306,35 +318,35 @@ e50d940e9d2c4d81e5b3506b2ed87bfc7e91267b36ff016eb4b4cb21c39a3331
 - Nexus 把 image 層放在共用的 v2/blobs；刪除 alpine 資料夾是刪除 alpine 的 manifest，Nexus 下次會再向 Docker Hub 取得
 
 
-![Harbor：開啟專案 dockerhub](./img/nexus-13-11-a-harbor.png)
+![Harbor：開啟專案 dockerhub](./img/nexus-13-2.5-a-harbor.png)
 
 *畫面：Harbor：開啟專案 dockerhub*
 
-![勾選 Harbor 上的 dockerhub/library/alpine](./img/nexus-13-11-b-harbor-select.png)
+![勾選 Harbor 上的 dockerhub/library/alpine](./img/nexus-13-2.5-b-harbor-select.png)
 
 *畫面：勾選 Harbor 上的 dockerhub/library/alpine*
 
-![確認刪除 dockerhub/library/alpine](./img/nexus-13-11-b-harbor-confirm.png)
+![確認刪除 dockerhub/library/alpine](./img/nexus-13-2.5-b-harbor-confirm.png)
 
 *畫面：確認刪除 dockerhub/library/alpine*
 
-![Nexus：瀏覽 dockerhub-proxy](./img/nexus-13-11-c-nexus.png)
+![Nexus：瀏覽 dockerhub-proxy](./img/nexus-13-2.5-c-nexus.png)
 
 *畫面：Nexus：瀏覽 dockerhub-proxy*
 
-![選取 Nexus 上的 v2/library/alpine](./img/nexus-13-11-d-nexus-folder.png)
+![選取 Nexus 上的 v2/library/alpine](./img/nexus-13-2.5-d-nexus-folder.png)
 
 *畫面：選取 Nexus 上的 v2/library/alpine*
 
-![確認刪除 v2/library/alpine](./img/nexus-13-11-d-nexus-confirm.png)
+![確認刪除 v2/library/alpine](./img/nexus-13-2.5-d-nexus-confirm.png)
 
 *畫面：確認刪除 v2/library/alpine*
 
-![Nexus 已沒有 alpine 的快取](./img/nexus-13-11-d-nexus-gone.png)
+![Nexus 已沒有 alpine 的快取](./img/nexus-13-2.5-d-nexus-gone.png)
 
 *畫面：Nexus 已沒有 alpine 的快取*
 
-## 12. 白名單內、Harbor 與 Nexus 都沒有快取：拉得到
+### 6. 白名單內、Harbor 與 Nexus 都沒有快取：拉得到
 
 
 📍 **執行位置**：client（10.0.0.4），帳號 pulltest
@@ -360,7 +372,7 @@ Writing manifest to image destination
 e50d940e9d2c4d81e5b3506b2ed87bfc7e91267b36ff016eb4b4cb21c39a3331
 ```
 
-## 13. 只刪除 Nexus 上 alpine 的快取，留下 Harbor 的
+### 7. 只刪除 Nexus 上 alpine 的快取，留下 Harbor 的
 
 
 📍 **執行位置**：管理員電腦的瀏覽器
@@ -375,31 +387,31 @@ e50d940e9d2c4d81e5b3506b2ed87bfc7e91267b36ff016eb4b4cb21c39a3331
 8. 確認視窗按 Yes
 9. 等幾秒後按上方的重新整理圖示，library 底下已經沒有 alpine
 
-![Harbor：開啟專案 dockerhub](./img/nexus-13-13-a-harbor.png)
+![Harbor：開啟專案 dockerhub](./img/nexus-13-2.7-a-harbor.png)
 
 *畫面：Harbor：開啟專案 dockerhub*
 
-![Harbor 有 alpine 的快取](./img/nexus-13-13-b-harbor-list.png)
+![Harbor 有 alpine 的快取](./img/nexus-13-2.7-b-harbor-list.png)
 
 *畫面：Harbor 有 alpine 的快取*
 
-![Nexus：瀏覽 dockerhub-proxy](./img/nexus-13-13-c-nexus.png)
+![Nexus：瀏覽 dockerhub-proxy](./img/nexus-13-2.7-c-nexus.png)
 
 *畫面：Nexus：瀏覽 dockerhub-proxy*
 
-![選取 Nexus 上的 v2/library/alpine](./img/nexus-13-13-d-nexus-folder.png)
+![選取 Nexus 上的 v2/library/alpine](./img/nexus-13-2.7-d-nexus-folder.png)
 
 *畫面：選取 Nexus 上的 v2/library/alpine*
 
-![確認刪除 v2/library/alpine](./img/nexus-13-13-d-nexus-confirm.png)
+![確認刪除 v2/library/alpine](./img/nexus-13-2.7-d-nexus-confirm.png)
 
 *畫面：確認刪除 v2/library/alpine*
 
-![Nexus 已沒有 alpine 的快取](./img/nexus-13-13-d-nexus-gone.png)
+![Nexus 已沒有 alpine 的快取](./img/nexus-13-2.7-d-nexus-gone.png)
 
 *畫面：Nexus 已沒有 alpine 的快取*
 
-## 14. 白名單內、只有 Harbor 有快取：拉得到
+### 8. 白名單內、只有 Harbor 有快取：拉得到
 
 
 📍 **執行位置**：client（10.0.0.4），帳號 pulltest
@@ -425,7 +437,7 @@ Writing manifest to image destination
 e50d940e9d2c4d81e5b3506b2ed87bfc7e91267b36ff016eb4b4cb21c39a3331
 ```
 
-## 15. 只刪除 Harbor 上 alpine 的快取，留下 Nexus 的
+### 9. 只刪除 Harbor 上 alpine 的快取，留下 Nexus 的
 
 
 📍 **執行位置**：管理員電腦的瀏覽器
@@ -439,27 +451,27 @@ e50d940e9d2c4d81e5b3506b2ed87bfc7e91267b36ff016eb4b4cb21c39a3331
 7. 按 DELETE
 8. 確認視窗按 DELETE
 
-![Nexus：瀏覽 dockerhub-proxy](./img/nexus-13-15-a-nexus.png)
+![Nexus：瀏覽 dockerhub-proxy](./img/nexus-13-2.9-a-nexus.png)
 
 *畫面：Nexus：瀏覽 dockerhub-proxy*
 
-![Nexus 有 alpine 的快取](./img/nexus-13-15-b-nexus-tree.png)
+![Nexus 有 alpine 的快取](./img/nexus-13-2.9-b-nexus-tree.png)
 
 *畫面：Nexus 有 alpine 的快取*
 
-![Harbor：開啟專案 dockerhub](./img/nexus-13-15-c-harbor.png)
+![Harbor：開啟專案 dockerhub](./img/nexus-13-2.9-c-harbor.png)
 
 *畫面：Harbor：開啟專案 dockerhub*
 
-![勾選 Harbor 上的 dockerhub/library/alpine](./img/nexus-13-15-d-harbor-select.png)
+![勾選 Harbor 上的 dockerhub/library/alpine](./img/nexus-13-2.9-d-harbor-select.png)
 
 *畫面：勾選 Harbor 上的 dockerhub/library/alpine*
 
-![確認刪除 dockerhub/library/alpine](./img/nexus-13-15-d-harbor-confirm.png)
+![確認刪除 dockerhub/library/alpine](./img/nexus-13-2.9-d-harbor-confirm.png)
 
 *畫面：確認刪除 dockerhub/library/alpine*
 
-## 16. 白名單內、只有 Nexus 有快取：拉得到
+### 10. 白名單內、只有 Nexus 有快取：拉得到
 
 
 📍 **執行位置**：client（10.0.0.4），帳號 pulltest
@@ -483,7 +495,7 @@ Writing manifest to image destination
 e50d940e9d2c4d81e5b3506b2ed87bfc7e91267b36ff016eb4b4cb21c39a3331
 ```
 
-## 17. 白名單外、Harbor 與 Nexus 都沒有快取：not found
+### 11. 白名單外、Harbor 與 Nexus 都沒有快取：not found
 
 
 📍 **執行位置**：client（10.0.0.4），帳號 pulltest
@@ -499,19 +511,19 @@ podman pull harbor.example.internal/dockerhub/library/redis:7.4-alpine 2>&1 | gr
 **執行結果**
 
 ```output
-time="2026-12-16T06:51:53Z" level=warning msg="Failed, retrying in 1s ... (1/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/redis:7.4-alpine: reading manifest 7.4-alpine in harbor.example.internal/dockerhub/library/redis: unknown: repository dockerhub/library/redis not found"
-time="2026-12-16T06:51:54Z" level=warning msg="Failed, retrying in 1s ... (2/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/redis:7.4-alpine: reading manifest 7.4-alpine in harbor.example.internal/dockerhub/library/redis: unknown: repository dockerhub/library/redis not found"
-time="2026-12-16T06:51:55Z" level=warning msg="Failed, retrying in 1s ... (3/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/redis:7.4-alpine: reading manifest 7.4-alpine in harbor.example.internal/dockerhub/library/redis: unknown: repository dockerhub/library/redis not found"
+time="2026-12-21T02:18:42Z" level=warning msg="Failed, retrying in 1s ... (1/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/redis:7.4-alpine: reading manifest 7.4-alpine in harbor.example.internal/dockerhub/library/redis: unknown: repository dockerhub/library/redis not found"
+time="2026-12-21T02:18:43Z" level=warning msg="Failed, retrying in 1s ... (2/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/redis:7.4-alpine: reading manifest 7.4-alpine in harbor.example.internal/dockerhub/library/redis: unknown: repository dockerhub/library/redis not found"
+time="2026-12-21T02:18:44Z" level=warning msg="Failed, retrying in 1s ... (3/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/redis:7.4-alpine: reading manifest 7.4-alpine in harbor.example.internal/dockerhub/library/redis: unknown: repository dockerhub/library/redis not found"
 Error: initializing source docker://harbor.example.internal/dockerhub/library/redis:7.4-alpine: reading manifest 7.4-alpine in harbor.example.internal/dockerhub/library/redis: unknown: repository dockerhub/library/redis not found
 ```
 
-## 18. 暫時把 nginx 與 httpd 加入白名單
+### 12. 暫時把 nginx 與 httpd 加入白名單
 
 
 📍 **執行位置**：管理員電腦的瀏覽器
 
 
-第 18–25 步用這兩個 image 準備白名單外的各種快取情境，第 20 步會移出白名單。
+第 12–19 項用這兩個 image 準備白名單外的各種快取情境，第 14 項會移出白名單。
 
 1. Nexus 分頁：按左側選單的齒輪圖示（Settings）
 2. 左側選單 Repository 底下點 Routing Rules
@@ -519,19 +531,19 @@ Error: initializing source docker://harbor.example.internal/dockerhub/library/re
 4. 按 Add Another Matcher，新欄位輸入 <u><strong>&#94;&#47;v2&#47;library&#47;&#40;nginx&#124;httpd&#41;&#47;&#46;&#42;</strong></u>
 5. 按 Save
 
-![開啟白名單 dockerhub-allowlist](./img/nexus-13-18-a-rule.png)
+![開啟白名單 dockerhub-allowlist](./img/nexus-13-2.12-a-rule.png)
 
 *畫面：開啟白名單 dockerhub-allowlist*
 
-![進入 Routing Rules](./img/nexus-13-18-b-rule-nav.png)
+![進入 Routing Rules](./img/nexus-13-2.12-b-rule-nav.png)
 
 *畫面：進入 Routing Rules*
 
-![加入 Matcher ^/v2/library/(nginx|httpd)/.*](./img/nexus-13-18-c-rule-add.png)
+![加入 Matcher ^/v2/library/(nginx|httpd)/.*](./img/nexus-13-2.12-c-rule-add.png)
 
 *畫面：加入 Matcher ^/v2/library/(nginx|httpd)/.**
 
-## 19. 加入白名單後立即拉得到
+### 13. 加入白名單後立即拉得到
 
 
 📍 **執行位置**：client（10.0.0.4），帳號 pulltest
@@ -551,11 +563,11 @@ podman pull harbor.example.internal/dockerhub/library/httpd:2.4-alpine
 Trying to pull harbor.example.internal/dockerhub/library/nginx:1.27-alpine...
 Getting image source signatures
 Copying blob sha256:197eb75867ef4fcecd4724f17b0972ab0489436860a594a9445f8eaff8155053
-Copying blob sha256:f18232174bc91741fdf3da96d85011092101a032a93a388b79e99e69c2d5c870
 Copying blob sha256:61ca4f733c802afd9e05a32f0de0361b6d713b8b53292dc15fb093229f648674
+Copying blob sha256:f18232174bc91741fdf3da96d85011092101a032a93a388b79e99e69c2d5c870
 Copying blob sha256:d7e5070240863957ebb0b5a44a5729963c3462666baa2947d00628cb5f2d5773
-Copying blob sha256:81bd8ed7ec6789b0cb7f1b47ee731c522f6dba83201ec73cd6bca1350f582948
 Copying blob sha256:b464cfdf2a6319875aeb27359ec549790ce14d8214fcb16ef915e4530e5ed235
+Copying blob sha256:81bd8ed7ec6789b0cb7f1b47ee731c522f6dba83201ec73cd6bca1350f582948
 Copying blob sha256:34a64644b756511a2e217f0508e11d1a572085d66cd6dc9a555a082ad49a3102
 Copying blob sha256:39c2ddfd6010082a4a646e7ca44e95aca9bf3eaebc00f17f7ccc2954004f2a7d
 Copying config sha256:6769dc3a703c719c1d2756bda113659be28ae16cf0da58dd5fd823d6b9a050ea
@@ -563,19 +575,19 @@ Writing manifest to image destination
 6769dc3a703c719c1d2756bda113659be28ae16cf0da58dd5fd823d6b9a050ea
 Trying to pull harbor.example.internal/dockerhub/library/httpd:2.4-alpine...
 Getting image source signatures
-Copying blob sha256:b47bafccc78dfac2ff7e77febd3de5663479908bb9afeaf28785a49965461dd5
-Copying blob sha256:11a27ee6ca20788b10cc824953b21f26b6d3f40587c56368e7fd30f1274abcc3
-Copying blob sha256:916b0eb93fdee80c2fba4dbe91e5d1bec47c7d8424a3a15ad7f7526b3032a30b
+Copying blob sha256:54fd4f7d8081be0e756eef87c14eea2da9cda0780afd6e23460aca3fb6f8a5de
+Copying blob sha256:6a2692df188f1334dddc8a5c2f0617c5ff58ce22c6551052e6bf1f87b9601820
 Copying blob sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1
-Copying blob sha256:ae9f7d3e26aed004ec8960516bdf0354b5c4cd3af46164f031388e959ea83ea9
-Copying blob sha256:89365a2576e5b3b561252a9de9f9c73c2900a202eec2de06f9142b7e29842234
-Copying blob sha256:76fffc68827929bf522d0cbcafd8516698d73b7b6943149ca8d1d579ecce73f4
-Copying config sha256:b6310a2ef5721e02f01f1a3480986e2811c4ea1ca7cc9e5cc922e79d83a5e74a
+Copying blob sha256:977bd1625036eb87c74b52f0be36a2cbf1c5e92d5631235622ea0d6d699f3616
+Copying blob sha256:da0a1c98e295b19bf90c5840431e659b00b7b814a34fb0f154b38040131cf2a1
+Copying blob sha256:289d28ecbccbcc4ac1eb6f405334d46974177e7aa4c9141dcbf36f65abb34d9a
+Copying blob sha256:c16bfa66b48b51130c8fbae9a6113a49a10c291ae60d5843c75749abfa782aba
+Copying config sha256:791ee6c4bd0c1845529c8af631c96721b1b77c842025924fde7d0b7bed865bf7
 Writing manifest to image destination
-b6310a2ef5721e02f01f1a3480986e2811c4ea1ca7cc9e5cc922e79d83a5e74a
+791ee6c4bd0c1845529c8af631c96721b1b77c842025924fde7d0b7bed865bf7
 ```
 
-## 20. 把 nginx 與 httpd 移出白名單
+### 14. 把 nginx 與 httpd 移出白名單
 
 
 📍 **執行位置**：管理員電腦的瀏覽器
@@ -589,27 +601,27 @@ b6310a2ef5721e02f01f1a3480986e2811c4ea1ca7cc9e5cc922e79d83a5e74a
 7. ^/v2/library/(nginx|httpd)/.* 右側按垃圾桶圖示
 8. 按 Save
 
-![Harbor：開啟專案 dockerhub](./img/nexus-13-20-a-harbor.png)
+![Harbor：開啟專案 dockerhub](./img/nexus-13-2.14-a-harbor.png)
 
 *畫面：Harbor：開啟專案 dockerhub*
 
-![Harbor 有 nginx、httpd 的快取](./img/nexus-13-20-b-harbor-list.png)
+![Harbor 有 nginx、httpd 的快取](./img/nexus-13-2.14-b-harbor-list.png)
 
 *畫面：Harbor 有 nginx、httpd 的快取*
 
-![開啟白名單 dockerhub-allowlist](./img/nexus-13-20-c-rule.png)
+![開啟白名單 dockerhub-allowlist](./img/nexus-13-2.14-c-rule.png)
 
 *畫面：開啟白名單 dockerhub-allowlist*
 
-![進入 Routing Rules](./img/nexus-13-20-d-rule-nav.png)
+![進入 Routing Rules](./img/nexus-13-2.14-d-rule-nav.png)
 
 *畫面：進入 Routing Rules*
 
-![移除 Matcher ^/v2/library/(nginx|httpd)/.*](./img/nexus-13-20-e-rule-remove.png)
+![移除 Matcher ^/v2/library/(nginx|httpd)/.*](./img/nexus-13-2.14-e-rule-remove.png)
 
 *畫面：移除 Matcher ^/v2/library/(nginx|httpd)/.**
 
-## 21. 移出白名單後立即被擋，即使 Harbor 與 Nexus 都有快取：not found
+### 15. 移出白名單後立即被擋，即使 Harbor 與 Nexus 都有快取：not found
 
 
 📍 **執行位置**：client（10.0.0.4），帳號 pulltest
@@ -627,13 +639,13 @@ podman pull harbor.example.internal/dockerhub/library/nginx:1.27-alpine 2>&1 | g
 ```output
 Untagged: harbor.example.internal/dockerhub/library/nginx:1.27-alpine
 Deleted: 6769dc3a703c719c1d2756bda113659be28ae16cf0da58dd5fd823d6b9a050ea
-time="2026-12-16T06:53:35Z" level=warning msg="Failed, retrying in 1s ... (1/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/nginx:1.27-alpine: reading manifest 1.27-alpine in harbor.example.internal/dockerhub/library/nginx: unknown: artifact dockerhub/library/nginx:1.27-alpine not found"
-time="2026-12-16T06:53:36Z" level=warning msg="Failed, retrying in 1s ... (2/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/nginx:1.27-alpine: reading manifest 1.27-alpine in harbor.example.internal/dockerhub/library/nginx: unknown: artifact dockerhub/library/nginx:1.27-alpine not found"
-time="2026-12-16T06:53:37Z" level=warning msg="Failed, retrying in 1s ... (3/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/nginx:1.27-alpine: reading manifest 1.27-alpine in harbor.example.internal/dockerhub/library/nginx: unknown: artifact dockerhub/library/nginx:1.27-alpine not found"
+time="2026-12-21T02:20:28Z" level=warning msg="Failed, retrying in 1s ... (1/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/nginx:1.27-alpine: reading manifest 1.27-alpine in harbor.example.internal/dockerhub/library/nginx: unknown: artifact dockerhub/library/nginx:1.27-alpine not found"
+time="2026-12-21T02:20:29Z" level=warning msg="Failed, retrying in 1s ... (2/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/nginx:1.27-alpine: reading manifest 1.27-alpine in harbor.example.internal/dockerhub/library/nginx: unknown: artifact dockerhub/library/nginx:1.27-alpine not found"
+time="2026-12-21T02:20:30Z" level=warning msg="Failed, retrying in 1s ... (3/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/nginx:1.27-alpine: reading manifest 1.27-alpine in harbor.example.internal/dockerhub/library/nginx: unknown: artifact dockerhub/library/nginx:1.27-alpine not found"
 Error: initializing source docker://harbor.example.internal/dockerhub/library/nginx:1.27-alpine: reading manifest 1.27-alpine in harbor.example.internal/dockerhub/library/nginx: unknown: artifact dockerhub/library/nginx:1.27-alpine not found
 ```
 
-## 22. 刪除 Nexus 上 nginx 的快取，只留下 Harbor 的
+### 16. 刪除 Nexus 上 nginx 的快取，只留下 Harbor 的
 
 
 📍 **執行位置**：管理員電腦的瀏覽器
@@ -645,23 +657,23 @@ Error: initializing source docker://harbor.example.internal/dockerhub/library/ng
 5. 確認視窗按 Yes
 6. 等幾秒後按上方的重新整理圖示，library 底下已經沒有 nginx
 
-![Nexus：瀏覽 dockerhub-proxy](./img/nexus-13-22-a-nexus.png)
+![Nexus：瀏覽 dockerhub-proxy](./img/nexus-13-2.16-a-nexus.png)
 
 *畫面：Nexus：瀏覽 dockerhub-proxy*
 
-![選取 Nexus 上的 v2/library/nginx](./img/nexus-13-22-b-nexus-folder.png)
+![選取 Nexus 上的 v2/library/nginx](./img/nexus-13-2.16-b-nexus-folder.png)
 
 *畫面：選取 Nexus 上的 v2/library/nginx*
 
-![確認刪除 v2/library/nginx](./img/nexus-13-22-b-nexus-confirm.png)
+![確認刪除 v2/library/nginx](./img/nexus-13-2.16-b-nexus-confirm.png)
 
 *畫面：確認刪除 v2/library/nginx*
 
-![Nexus 已沒有 nginx 的快取](./img/nexus-13-22-b-nexus-gone.png)
+![Nexus 已沒有 nginx 的快取](./img/nexus-13-2.16-b-nexus-gone.png)
 
 *畫面：Nexus 已沒有 nginx 的快取*
 
-## 23. 白名單外、只有 Harbor 有快取：not found
+### 17. 白名單外、只有 Harbor 有快取：not found
 
 
 📍 **執行位置**：client（10.0.0.4），帳號 pulltest
@@ -674,13 +686,13 @@ podman pull harbor.example.internal/dockerhub/library/nginx:1.27-alpine 2>&1 | g
 **執行結果**
 
 ```output
-time="2026-12-16T06:54:23Z" level=warning msg="Failed, retrying in 1s ... (1/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/nginx:1.27-alpine: reading manifest 1.27-alpine in harbor.example.internal/dockerhub/library/nginx: unknown: artifact dockerhub/library/nginx:1.27-alpine not found"
-time="2026-12-16T06:54:24Z" level=warning msg="Failed, retrying in 1s ... (2/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/nginx:1.27-alpine: reading manifest 1.27-alpine in harbor.example.internal/dockerhub/library/nginx: unknown: artifact dockerhub/library/nginx:1.27-alpine not found"
-time="2026-12-16T06:54:25Z" level=warning msg="Failed, retrying in 1s ... (3/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/nginx:1.27-alpine: reading manifest 1.27-alpine in harbor.example.internal/dockerhub/library/nginx: unknown: artifact dockerhub/library/nginx:1.27-alpine not found"
+time="2026-12-21T02:21:16Z" level=warning msg="Failed, retrying in 1s ... (1/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/nginx:1.27-alpine: reading manifest 1.27-alpine in harbor.example.internal/dockerhub/library/nginx: unknown: artifact dockerhub/library/nginx:1.27-alpine not found"
+time="2026-12-21T02:21:18Z" level=warning msg="Failed, retrying in 1s ... (2/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/nginx:1.27-alpine: reading manifest 1.27-alpine in harbor.example.internal/dockerhub/library/nginx: unknown: artifact dockerhub/library/nginx:1.27-alpine not found"
+time="2026-12-21T02:21:19Z" level=warning msg="Failed, retrying in 1s ... (3/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/nginx:1.27-alpine: reading manifest 1.27-alpine in harbor.example.internal/dockerhub/library/nginx: unknown: artifact dockerhub/library/nginx:1.27-alpine not found"
 Error: initializing source docker://harbor.example.internal/dockerhub/library/nginx:1.27-alpine: reading manifest 1.27-alpine in harbor.example.internal/dockerhub/library/nginx: unknown: artifact dockerhub/library/nginx:1.27-alpine not found
 ```
 
-## 24. 刪除 Harbor 上 httpd 的快取，只留下 Nexus 的
+### 18. 刪除 Harbor 上 httpd 的快取，只留下 Nexus 的
 
 
 📍 **執行位置**：管理員電腦的瀏覽器
@@ -694,27 +706,27 @@ Error: initializing source docker://harbor.example.internal/dockerhub/library/ng
 7. 按 DELETE
 8. 確認視窗按 DELETE
 
-![Nexus：瀏覽 dockerhub-proxy](./img/nexus-13-24-a-nexus.png)
+![Nexus：瀏覽 dockerhub-proxy](./img/nexus-13-2.18-a-nexus.png)
 
 *畫面：Nexus：瀏覽 dockerhub-proxy*
 
-![Nexus 有 httpd 的快取](./img/nexus-13-24-b-nexus-tree.png)
+![Nexus 有 httpd 的快取](./img/nexus-13-2.18-b-nexus-tree.png)
 
 *畫面：Nexus 有 httpd 的快取*
 
-![Harbor：開啟專案 dockerhub](./img/nexus-13-24-c-harbor.png)
+![Harbor：開啟專案 dockerhub](./img/nexus-13-2.18-c-harbor.png)
 
 *畫面：Harbor：開啟專案 dockerhub*
 
-![勾選 Harbor 上的 dockerhub/library/httpd](./img/nexus-13-24-d-harbor-select.png)
+![勾選 Harbor 上的 dockerhub/library/httpd](./img/nexus-13-2.18-d-harbor-select.png)
 
 *畫面：勾選 Harbor 上的 dockerhub/library/httpd*
 
-![確認刪除 dockerhub/library/httpd](./img/nexus-13-24-d-harbor-confirm.png)
+![確認刪除 dockerhub/library/httpd](./img/nexus-13-2.18-d-harbor-confirm.png)
 
 *畫面：確認刪除 dockerhub/library/httpd*
 
-## 25. 白名單外、只有 Nexus 有快取：not found
+### 19. 白名單外、只有 Nexus 有快取：not found
 
 
 📍 **執行位置**：client（10.0.0.4），帳號 pulltest
@@ -731,14 +743,14 @@ podman pull harbor.example.internal/dockerhub/library/httpd:2.4-alpine 2>&1 | gr
 
 ```output
 Untagged: harbor.example.internal/dockerhub/library/httpd:2.4-alpine
-Deleted: b6310a2ef5721e02f01f1a3480986e2811c4ea1ca7cc9e5cc922e79d83a5e74a
-time="2026-12-16T06:55:11Z" level=warning msg="Failed, retrying in 1s ... (1/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/httpd:2.4-alpine: reading manifest 2.4-alpine in harbor.example.internal/dockerhub/library/httpd: unknown: repository dockerhub/library/httpd not found"
-time="2026-12-16T06:55:12Z" level=warning msg="Failed, retrying in 1s ... (2/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/httpd:2.4-alpine: reading manifest 2.4-alpine in harbor.example.internal/dockerhub/library/httpd: unknown: repository dockerhub/library/httpd not found"
-time="2026-12-16T06:55:13Z" level=warning msg="Failed, retrying in 1s ... (3/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/httpd:2.4-alpine: reading manifest 2.4-alpine in harbor.example.internal/dockerhub/library/httpd: unknown: repository dockerhub/library/httpd not found"
+Deleted: 791ee6c4bd0c1845529c8af631c96721b1b77c842025924fde7d0b7bed865bf7
+time="2026-12-21T02:22:05Z" level=warning msg="Failed, retrying in 1s ... (1/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/httpd:2.4-alpine: reading manifest 2.4-alpine in harbor.example.internal/dockerhub/library/httpd: unknown: repository dockerhub/library/httpd not found"
+time="2026-12-21T02:22:06Z" level=warning msg="Failed, retrying in 1s ... (2/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/httpd:2.4-alpine: reading manifest 2.4-alpine in harbor.example.internal/dockerhub/library/httpd: unknown: repository dockerhub/library/httpd not found"
+time="2026-12-21T02:22:07Z" level=warning msg="Failed, retrying in 1s ... (3/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/httpd:2.4-alpine: reading manifest 2.4-alpine in harbor.example.internal/dockerhub/library/httpd: unknown: repository dockerhub/library/httpd not found"
 Error: initializing source docker://harbor.example.internal/dockerhub/library/httpd:2.4-alpine: reading manifest 2.4-alpine in harbor.example.internal/dockerhub/library/httpd: unknown: repository dockerhub/library/httpd not found
 ```
 
-## 26. 只允許單一 tag：redhat/ubi10:10.3 拉得到
+### 20. 只允許單一 tag：redhat/ubi10:10.3 拉得到
 
 
 📍 **執行位置**：client（10.0.0.4），帳號 pulltest
@@ -754,14 +766,14 @@ podman run --rm harbor.example.internal/dockerhub/redhat/ubi10:10.3 cat /etc/red
 ```output
 Trying to pull harbor.example.internal/dockerhub/redhat/ubi10:10.3...
 Getting image source signatures
-Copying blob sha256:c3a51ec19ec49072b4c84d47ebcbc1ce8278991da5d6adddec4c4a7597fc5a01
-Copying config sha256:0a3962d45be9b436f0f50b188e8626384f2e9b5f45ad73e66e68e4a04fd8e482
+Copying blob sha256:34845718077e1dbfcb8e38ac5971c81d43a82f1184e067b91f061b3f86ee8006
+Copying config sha256:0b2dcab64b2851e1e0bef1d5826e6cc6e79fcde689d618291b371a42b79d567e
 Writing manifest to image destination
-0a3962d45be9b436f0f50b188e8626384f2e9b5f45ad73e66e68e4a04fd8e482
+0b2dcab64b2851e1e0bef1d5826e6cc6e79fcde689d618291b371a42b79d567e
 Red Hat Enterprise Linux release 10.3 (Coughlan)
 ```
 
-## 27. 只允許單一 tag：同一個 image 的其他 tag 被擋
+### 21. 只允許單一 tag：同一個 image 的其他 tag 被擋
 
 
 📍 **執行位置**：client（10.0.0.4），帳號 pulltest
@@ -774,13 +786,13 @@ podman pull harbor.example.internal/dockerhub/redhat/ubi10:latest 2>&1 | grep "n
 **執行結果**
 
 ```output
-time="2026-12-16T06:55:17Z" level=warning msg="Failed, retrying in 1s ... (1/3). Error: initializing source docker://harbor.example.internal/dockerhub/redhat/ubi10:latest: reading manifest latest in harbor.example.internal/dockerhub/redhat/ubi10: unknown: artifact dockerhub/redhat/ubi10:latest not found"
-time="2026-12-16T06:55:18Z" level=warning msg="Failed, retrying in 1s ... (2/3). Error: initializing source docker://harbor.example.internal/dockerhub/redhat/ubi10:latest: reading manifest latest in harbor.example.internal/dockerhub/redhat/ubi10: unknown: artifact dockerhub/redhat/ubi10:latest not found"
-time="2026-12-16T06:55:19Z" level=warning msg="Failed, retrying in 1s ... (3/3). Error: initializing source docker://harbor.example.internal/dockerhub/redhat/ubi10:latest: reading manifest latest in harbor.example.internal/dockerhub/redhat/ubi10: unknown: artifact dockerhub/redhat/ubi10:latest not found"
+time="2026-12-21T02:22:19Z" level=warning msg="Failed, retrying in 1s ... (1/3). Error: initializing source docker://harbor.example.internal/dockerhub/redhat/ubi10:latest: reading manifest latest in harbor.example.internal/dockerhub/redhat/ubi10: unknown: artifact dockerhub/redhat/ubi10:latest not found"
+time="2026-12-21T02:22:20Z" level=warning msg="Failed, retrying in 1s ... (2/3). Error: initializing source docker://harbor.example.internal/dockerhub/redhat/ubi10:latest: reading manifest latest in harbor.example.internal/dockerhub/redhat/ubi10: unknown: artifact dockerhub/redhat/ubi10:latest not found"
+time="2026-12-21T02:22:21Z" level=warning msg="Failed, retrying in 1s ... (3/3). Error: initializing source docker://harbor.example.internal/dockerhub/redhat/ubi10:latest: reading manifest latest in harbor.example.internal/dockerhub/redhat/ubi10: unknown: artifact dockerhub/redhat/ubi10:latest not found"
 Error: initializing source docker://harbor.example.internal/dockerhub/redhat/ubi10:latest: reading manifest latest in harbor.example.internal/dockerhub/redhat/ubi10: unknown: artifact dockerhub/redhat/ubi10:latest not found
 ```
 
-## 28. 白名單外的其他 image 被擋
+### 22. 白名單外的其他 image 被擋
 
 
 📍 **執行位置**：client（10.0.0.4），帳號 pulltest
@@ -793,13 +805,13 @@ podman pull harbor.example.internal/dockerhub/redhat/ubi9:9.9 2>&1 | grep "not f
 **執行結果**
 
 ```output
-time="2026-12-16T06:55:20Z" level=warning msg="Failed, retrying in 1s ... (1/3). Error: initializing source docker://harbor.example.internal/dockerhub/redhat/ubi9:9.9: reading manifest 9.9 in harbor.example.internal/dockerhub/redhat/ubi9: unknown: repository dockerhub/redhat/ubi9 not found"
-time="2026-12-16T06:55:21Z" level=warning msg="Failed, retrying in 1s ... (2/3). Error: initializing source docker://harbor.example.internal/dockerhub/redhat/ubi9:9.9: reading manifest 9.9 in harbor.example.internal/dockerhub/redhat/ubi9: unknown: repository dockerhub/redhat/ubi9 not found"
-time="2026-12-16T06:55:22Z" level=warning msg="Failed, retrying in 1s ... (3/3). Error: initializing source docker://harbor.example.internal/dockerhub/redhat/ubi9:9.9: reading manifest 9.9 in harbor.example.internal/dockerhub/redhat/ubi9: unknown: repository dockerhub/redhat/ubi9 not found"
+time="2026-12-21T02:22:23Z" level=warning msg="Failed, retrying in 1s ... (1/3). Error: initializing source docker://harbor.example.internal/dockerhub/redhat/ubi9:9.9: reading manifest 9.9 in harbor.example.internal/dockerhub/redhat/ubi9: unknown: repository dockerhub/redhat/ubi9 not found"
+time="2026-12-21T02:22:24Z" level=warning msg="Failed, retrying in 1s ... (2/3). Error: initializing source docker://harbor.example.internal/dockerhub/redhat/ubi9:9.9: reading manifest 9.9 in harbor.example.internal/dockerhub/redhat/ubi9: unknown: repository dockerhub/redhat/ubi9 not found"
+time="2026-12-21T02:22:25Z" level=warning msg="Failed, retrying in 1s ... (3/3). Error: initializing source docker://harbor.example.internal/dockerhub/redhat/ubi9:9.9: reading manifest 9.9 in harbor.example.internal/dockerhub/redhat/ubi9: unknown: repository dockerhub/redhat/ubi9 not found"
 Error: initializing source docker://harbor.example.internal/dockerhub/redhat/ubi9:9.9: reading manifest 9.9 in harbor.example.internal/dockerhub/redhat/ubi9: unknown: repository dockerhub/redhat/ubi9 not found
 ```
 
-## 29. 省略 library/ 的寫法也拉得到
+### 23. 省略 library/ 的寫法也拉得到
 
 
 📍 **執行位置**：client（10.0.0.4），帳號 pulltest
@@ -822,7 +834,7 @@ Writing manifest to image destination
 e50d940e9d2c4d81e5b3506b2ed87bfc7e91267b36ff016eb4b4cb21c39a3331
 ```
 
-## 30. 白名單內但 tag 不存在：也是 not found
+### 24. 白名單內但 tag 不存在：也是 not found
 
 
 📍 **執行位置**：client（10.0.0.4），帳號 pulltest
@@ -838,13 +850,13 @@ podman pull harbor.example.internal/dockerhub/library/alpine:0.0-nonexistent 2>&
 **執行結果**
 
 ```output
-time="2026-12-16T06:55:25Z" level=warning msg="Failed, retrying in 1s ... (1/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/alpine:0.0-nonexistent: reading manifest 0.0-nonexistent in harbor.example.internal/dockerhub/library/alpine: unknown: resource not found: repo dockerhub/library/alpine, tag 0.0-nonexistent not found"
-time="2026-12-16T06:55:27Z" level=warning msg="Failed, retrying in 1s ... (2/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/alpine:0.0-nonexistent: reading manifest 0.0-nonexistent in harbor.example.internal/dockerhub/library/alpine: unknown: resource not found: repo dockerhub/library/alpine, tag 0.0-nonexistent not found"
-time="2026-12-16T06:55:29Z" level=warning msg="Failed, retrying in 1s ... (3/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/alpine:0.0-nonexistent: reading manifest 0.0-nonexistent in harbor.example.internal/dockerhub/library/alpine: unknown: resource not found: repo dockerhub/library/alpine, tag 0.0-nonexistent not found"
+time="2026-12-21T02:22:27Z" level=warning msg="Failed, retrying in 1s ... (1/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/alpine:0.0-nonexistent: reading manifest 0.0-nonexistent in harbor.example.internal/dockerhub/library/alpine: unknown: resource not found: repo dockerhub/library/alpine, tag 0.0-nonexistent not found"
+time="2026-12-21T02:22:28Z" level=warning msg="Failed, retrying in 1s ... (2/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/alpine:0.0-nonexistent: reading manifest 0.0-nonexistent in harbor.example.internal/dockerhub/library/alpine: unknown: resource not found: repo dockerhub/library/alpine, tag 0.0-nonexistent not found"
+time="2026-12-21T02:22:30Z" level=warning msg="Failed, retrying in 1s ... (3/3). Error: initializing source docker://harbor.example.internal/dockerhub/library/alpine:0.0-nonexistent: reading manifest 0.0-nonexistent in harbor.example.internal/dockerhub/library/alpine: unknown: resource not found: repo dockerhub/library/alpine, tag 0.0-nonexistent not found"
 Error: initializing source docker://harbor.example.internal/dockerhub/library/alpine:0.0-nonexistent: reading manifest 0.0-nonexistent in harbor.example.internal/dockerhub/library/alpine: unknown: resource not found: repo dockerhub/library/alpine, tag 0.0-nonexistent not found
 ```
 
-## 31. 以 digest 拉取允許的 tag：拉得到
+### 25. 以 digest 拉取允許的 tag：拉得到
 
 
 📍 **執行位置**：client（10.0.0.4），帳號 pulltest
@@ -860,15 +872,15 @@ podman pull harbor.example.internal/dockerhub/redhat/ubi10@$D
 **執行結果**
 
 ```output
-Trying to pull harbor.example.internal/dockerhub/redhat/ubi10@sha256:0edef6e6b251ed736c36d5d323c8032feddda439a6159a68ff5e6400e04394b8...
+Trying to pull harbor.example.internal/dockerhub/redhat/ubi10@sha256:9eb2c13b59afb3323196fce465fdb9a5c36234f6de3cf3c687798f16fe995184...
 Getting image source signatures
-Copying blob sha256:c3a51ec19ec49072b4c84d47ebcbc1ce8278991da5d6adddec4c4a7597fc5a01
-Copying config sha256:0a3962d45be9b436f0f50b188e8626384f2e9b5f45ad73e66e68e4a04fd8e482
+Copying blob sha256:34845718077e1dbfcb8e38ac5971c81d43a82f1184e067b91f061b3f86ee8006
+Copying config sha256:0b2dcab64b2851e1e0bef1d5826e6cc6e79fcde689d618291b371a42b79d567e
 Writing manifest to image destination
-0a3962d45be9b436f0f50b188e8626384f2e9b5f45ad73e66e68e4a04fd8e482
+0b2dcab64b2851e1e0bef1d5826e6cc6e79fcde689d618291b371a42b79d567e
 ```
 
-## 32. 已知限制：知道其他版本的 digest 時，同一個 image 的其他版本也拉得到
+### 26. 已知限制：知道其他版本的 digest 時，同一個 image 的其他版本也拉得到
 
 
 📍 **執行位置**：client（10.0.0.4），帳號 pulltest
@@ -896,11 +908,11 @@ Writing manifest to image destination
 d4b8663e3275812dd512b7f9536aca4a41d58567c6ea93a9ba86e362e0bc7532
 ```
 
-### 為什麼用 digest 拉得到 10.2
+#### 為什麼用 digest 拉得到 10.2
 
-白名單對 `redhat/ubi10` 只允許 10.3，但第 32 步用 digest 卻拉到了 10.2。原因要從「拉取一個 image 時，client 實際送出哪些請求」說起。以下的 digest 與請求紀錄都是實際資料，存證在 `nexus/evidence/20261216T131044Z/v14-digest-bypass-requests-a2.txt`。
+白名單對 `redhat/ubi10` 只允許 10.3，但驗證項目第 26 項用 digest 卻拉到了 10.2。原因要從「拉取一個 image 時，client 實際送出哪些請求」說起。以下的 digest 與請求紀錄都是實際資料，存證在 `nexus/evidence/20261216T131044Z/v14-digest-bypass-requests-a2.txt`。
 
-#### 一個 image 版本由哪些檔案組成
+##### 一個 image 版本由哪些檔案組成
 
 ```mermaid
 flowchart LR
@@ -948,7 +960,7 @@ ppc64le sha256:f531fa8ce4acdd8a9554e17decfda98ee5ea4205290c0f5f002de669bef3b4b5
 
 `docker-content-digest` 是 image index 的 digest，下面四行是各平台 manifest 的 digest。
 
-#### 用 tag 拉取 10.3：只有第一個請求帶著 tag
+##### 用 tag 拉取 10.3：只有第一個請求帶著 tag
 
 ```mermaid
 sequenceDiagram
@@ -1001,9 +1013,9 @@ GET /v2/redhat/ubi10/blobs/sha256:0a3962d45be9b436f0f50b188e8626384f2e9b5f45ad73
 GET /v2/redhat/ubi10/blobs/sha256:c3a51ec19ec49072b4c84d47ebcbc1ce8278991da5d6adddec4c4a7597fc5a01 200
 ```
 
-`HEAD` 是先確認檔案存在，`GET` 是實際下載。第 26 步的執行結果 `Copying config sha256:0a3962d4…`、`Copying blob sha256:c3a51ec1…` 就是這裡的 ③④。
+`HEAD` 是先確認檔案存在，`GET` 是實際下載。第 20 項的執行結果 `Copying config sha256:0a3962d4…`、`Copying blob sha256:c3a51ec1…` 就是這裡的 ③④。
 
-#### 拉取 10.2：用 tag 被擋，用 digest 拉得到
+##### 拉取 10.2：用 tag 被擋，用 digest 拉得到
 
 ```mermaid
 sequenceDiagram
@@ -1031,7 +1043,7 @@ sequenceDiagram
 **名詞**
 
 - **`@sha256:…`**：拉取時在 image 名稱後面接 `@` 與 digest，代表「不用 tag，直接指定這份內容」。
-- **Docker Hub 的公開 API**：不用登入就能查到任何公開 image 每個 tag 的 digest，第 32 步的 `curl` 就是在查這個。
+- **Docker Hub 的公開 API**：不用登入就能查到任何公開 image 每個 tag 的 digest，第 26 項的 `curl` 就是在查這個。
 
 **流程**
 
@@ -1053,22 +1065,24 @@ GET /v2/redhat/ubi10/blobs/sha256:d4b8663e3275812dd512b7f9536aca4a41d58567c6ea93
 GET /v2/redhat/ubi10/blobs/sha256:5bae8acd68bd202103786138072a2ea031f40eb5b0fa68a6926d302e1de82daa 200
 ```
 
-`81a6f722…` 正是上面 Docker Hub 上 10.2 的 amd64 manifest；第 32 步的執行結果 `Copying config sha256:d4b8663e…`、`Copying blob sha256:5bae8acd…` 就是這裡的 ③④。
+`81a6f722…` 正是上面 Docker Hub 上 10.2 的 amd64 manifest；第 26 項的執行結果 `Copying config sha256:d4b8663e…`、`Copying blob sha256:5bae8acd…` 就是這裡的 ③④。
 
 本章錄影時 Harbor 已經有 10.2 的快取，所以 Nexus 只收到 `HEAD` 確認，沒有 `GET`；放行或拒絕的判斷完全相同。
 
-#### 為什麼不把 10.3 的 digest 逐一寫進白名單
+##### 為什麼不把 10.3 的 digest 逐一寫進白名單
 
 把規則 1 的 `sha256:[0-9a-f]{64}` 換成 10.3 的 image index、4 個平台 manifest 的 digest，規則 2 換成 10.3 所有 blob 的 digest，就能擋住 10.2。但 tag 可以被發布者改指到新的內容：同一個 `10.3` 重新發布後 digest 全部改變，舊的 digest 清單就會讓 10.3 也拉不下來，每次都要有人手動更新規則。所以本手冊不這樣做。
 
-#### 影響與對策
+##### 影響與對策
 
-- 一般使用者照 tag 拉取 `10.2`、`latest` 都會被擋（第 27 步）。
+- 一般使用者照 tag 拉取 `10.2`、`latest` 都會被擋（第 21 項）。
 - 只有刻意先查出其他版本的 digest、再用 `@sha256:` 拉取的人，才能拉到 10.3 以外的版本。
 - 這條規則防得住誤用，防不住刻意繞過。alpine、busybox 這類整個 image 都允許的規則不受影響，因為它們本來就不限制版本。
 - 需要嚴格鎖定版本時，改用 Harbor 一般專案，由管理員把確定要用的 image 複製進去，client 只能拉到專案裡有的 image。
 
-## 33. 刪除測試帳號 pulltest，讓 client 回到原狀
+## 清理
+
+### 1. 刪除測試帳號 pulltest，讓 client 回到原狀
 
 
 📍 **執行位置**：client（10.0.0.4），有 sudo 權限的管理帳號
@@ -1081,7 +1095,7 @@ sleep 5
 sudo userdel -r pulltest
 ```
 
-- `disable-linger`：關閉第 1 步開啟的 user session 常駐
+- `disable-linger`：關閉前置作業第 1 步開啟的 user session 常駐
 - `terminate-user`：結束 pulltest 還在執行的程式（例如 podman 的背景程式），否則 userdel 會失敗；程式在背景結束，所以等 5 秒
 - `userdel -r`：連同家目錄（Root CA、登入資訊、robot 密碼、image）一起刪除
 

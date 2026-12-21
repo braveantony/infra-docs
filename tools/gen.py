@@ -5,7 +5,7 @@ import hashlib, html, json, re, shutil, sys, pathlib
 
 SRC = pathlib.Path(sys.argv[1])
 OUT = pathlib.Path(__file__).resolve().parent.parent / "docs"
-# 手寫的步驟補充說明（含圖）：notes/<元件>/<章檔名>/<步驟>.md，第一行 <!-- step: 步驟標題 --> 必須和步驟標題相同
+# 手寫的步驟補充說明（含圖）：notes/<元件>/<章檔名>/<步驟>.md（分段的章節用「段落序號.步驟編號」，例如 2.26.md），第一行 <!-- step: 步驟標題 --> 必須和步驟標題相同
 NOTES = pathlib.Path(__file__).resolve().parent.parent / "notes"
 
 # 遮蔽規則：內部網域、IP、帳號一律換成文件用的範例值（順序重要：長的先換）
@@ -49,6 +49,12 @@ def parse_steps(text):
     lines = [l for l in text.splitlines() if not l.startswith("#@")]
     items, i = [], 0
     while i < len(lines):
+        # 「#§ 段落名稱」把一章分成幾段，每段步驟編號從 1 開始；以 ("§", [名稱], "", []) 表示
+        sec = re.match(r"^#§ (.*)$", lines[i])
+        if sec:
+            items.append(("§", [sec.group(1).strip()], "", []))
+            i += 1
+            continue
         m = re.match(r"^# (\d+)\. (.*)$", lines[i])
         if not m:
             i += 1
@@ -168,7 +174,7 @@ def run_output(run):
     f = max(runs, key=order)
     steps, cur, skip = {}, None, False
     for l in f.read_text(encoding="utf-8").splitlines():
-        m = re.match(r"^===== 第 (\d+) 步", l)
+        m = re.match(r"^===== 步驟 ([\d.]+)：", l)
         if m:
             cur = m.group(1); steps[cur] = []
             continue
@@ -215,23 +221,30 @@ def step_page(path, chapter, pos, comp_title, local):
     if rec:
         out.append(f":::note 執行結果\n每個指令步驟下方的「執行結果」是錄影存證 `{rec.relative_to(SRC)}` 的原文，"
                    "只列輸出、不重複指令；網頁步驟的結果看截圖。\n:::\n")
+    sec, h = 0, "##"
     for num, desc, code, params in parse_steps(t):
-        out.append(f"## {num}. {md_escape(desc[0])}\n")
+        if num == "§":
+            sec, h = sec + 1, "###"
+            out.append(f"## {md_escape(desc[0])}\n")
+            continue
+        # 分段的章節以「段落序號.步驟編號」對應錄影、截圖與補充說明，例如 2.4 是第二段的第 4 步
+        key = f"{sec}.{num}" if sec else num
+        out.append(f"{h} {num}. {md_escape(desc[0])}\n")
         if len(desc) > 1:
             out.append(render_desc(desc[1:]))
         if code:
             out.append(f"```bash\n{code}\n```\n")
         if params:
             out.append("\n".join(f"- {md_inline(x)}" for x in params) + "\n")
-        if code and num in outputs:
-            out.append(output_block(outputs[num], code))
-        note = NOTES / path.parent.parent.name / path.stem / f"{num}.md"
+        if code and key in outputs:
+            out.append(output_block(outputs[key], code))
+        note = NOTES / path.parent.parent.name / path.stem / f"{key}.md"
         if note.exists():
             head, body = note.read_text(encoding="utf-8").split("\n", 1)
             if head != f"<!-- step: {desc[0]} -->":
                 sys.exit(f"{note}: 第一行應為 <!-- step: {desc[0]} -->，步驟編號或標題已變更")
             out.append(body)
-        for img, cap in SHOTS.get((f"{path.parent.parent.name}/{path.stem}", num), []):
+        for img, cap in SHOTS.get((f"{path.parent.parent.name}/{path.stem}", key), []):
             dest = OUT / path.parent.parent.name / "img" / img.name
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(img, dest)

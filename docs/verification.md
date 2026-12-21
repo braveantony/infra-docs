@@ -53,4 +53,4 @@ sidebar_position: 40
 | Nexus Repository | v12-pod-restart.sh | 驗證：Pod 異常結束後服務自動重啟 | 10.0.0.72 | nexus |
 | Nexus Repository | v13a-allowlist-before.sh | 驗證前置：套用白名單前，Client 經 Harbor 拉取 nginx，讓 Harbor 留有快取 | local | ops |
 | Nexus Repository | v13b-allowlist-client.sh | 驗證：套用白名單後，Client 經 Harbor 只拉得到白名單內的 image | local | ops |
-| Nexus Repository | v14-digest-bypass-requests.sh | 第 13 章第 32 步的佐證：Docker Hub 上 ubi10 的組成，與 Nexus 實際收到的請求 | local | ops |
+| Nexus Repository | v14-digest-bypass-requests.sh | 第 13 章驗證項目第 26 項的佐證：Docker Hub 上 ubi10 的組成，與 Nexus 實際收到的請求 | local | ops |
