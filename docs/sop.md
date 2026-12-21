@@ -26,25 +26,23 @@ sidebar_position: 3
 - Docker Hub 帳號申請；
 - 用戶端的 Root CA 信任設定（請另依各平台做法匯入 Root CA）。
 
-## RACI
+## 開始前準備
 
-角色是建議值，請依組織調整。
+- **主機**：三台主機都已安裝好作業系統。CA 主機是 Ubuntu 24.04，Harbor 與 Nexus 主機是 RHEL 9.9。
+- **套件**：
+  - CA 主機：podman 4.4 以上、podlet、jq、uidmap。
+  - Nexus 主機：podman 4.4 以上、jq、curl、openssl，而且可以上網。
+  - Harbor 主機：不用先裝，Docker 在 Harbor 第 2 章安裝。
+- **SSH**：Harbor 主機上的 `ops` 帳號能以 SSH 金鑰登入 CA 主機與 Nexus 主機，而且在這兩台上 sudo 不需要密碼。Harbor 第 3 章與 Nexus 第 3 章會用到。
+- **網卡名稱**：Harbor 第 5 章的防火牆規則寫死網卡名稱 `ens18`，先在 Harbor 主機以 `ip -br addr` 確認。
+- **Docker Hub 帳號**：步驟 5 要用它建立唯讀 token。
+- **授權**：Nexus Community Edition 有使用量上限並強制遙測，Nexus 第 7 章會接受授權條款，請先閱讀。
 
-| 步驟 | 負責執行（R） | 最終負責（A） | 事先諮詢（C） | 事後告知（I） |
-|---|---|---|---|---|
-| 建立 DNS 記錄 | 網路管理員 | 平台負責人 | 平台管理員 | |
-| 建置 Step CA、保管 CA 密碼 | 平台管理員 | 資安負責人 | | 平台負責人 |
-| 建置 Harbor | 平台管理員 | 平台負責人 | 資安負責人（防火牆規則） | 開發團隊 |
-| 建置 Nexus | 平台管理員 | 平台負責人 | | 開發團隊 |
-| 建立 Docker Hub token | Docker Hub 帳號持有人 | 平台負責人 | 資安負責人 | 平台管理員 |
-| 設定 proxy cache | 平台管理員 | 平台負責人 | 資安負責人（對外連線） | 開發團隊 |
-| 更新 Trivy 資料庫 | 平台管理員 | 資安負責人 | | 開發團隊 |
-| 維護 Docker Hub 白名單 | 平台管理員 | 資安負責人 | 開發團隊（需要的 image） | 開發團隊 |
-| 備份還原演練 | 平台管理員 | 平台負責人 | | 資安負責人 |
+各元件更細的準備事項，見各自總覽頁的「開始前要準備」。
 
 ## 流程
 
-點一下圖可以全螢幕放大。
+Step CA 建好後，Harbor 第 1–8 章與 Nexus 第 1–9 章可以同時進行。之後的步驟要等兩邊都完成必要的章節。點一下圖可以全螢幕放大。
 
 ```mermaid
 flowchart TD
@@ -64,7 +62,7 @@ flowchart TD
 
 ## 詳細步驟
 
-每個步驟列出要做的章節，名稱與左側目錄相同，依序點進去照做即可。
+每個步驟列出要做的章節，名稱和左側選單「建置」底下的章節相同，依序點進去照做即可。
 
 ### 步驟 1：建立 DNS 記錄
 
@@ -220,52 +218,48 @@ flowchart TD
 
 ## 建置完成之後
 
-日常維運、修改設定、備份還原都在各元件目錄的「附錄」與「維運」頁；出問題時查各元件的「疑難排解」頁：
-
-<!-- chapters:stepca:appendix -->
-
-- **Step CA**：
-  - [附錄 A 修改 ca.json 並重啟](stepca/90-config-change-restart.md)
-  - [附錄 B 修改 ca.json 不重啟](stepca/91-config-change-sighup.md)
-  - [附錄 C 備份](stepca/92-backup.md)
-  - [Step CA 維運](stepca/operations.md)
-
-<!-- end chapters -->
-
-<!-- chapters:harbor:appendix -->
-
-- **Harbor**：
-  - [附錄 A 以 API 建立 Proxy Cache 設定](harbor/90-proxy-cache-api.md)
-  - [Harbor 維運](harbor/operations.md)
-
-<!-- end chapters -->
-
-<!-- chapters:nexus:appendix -->
-
-- **Nexus Repository**：
-  - [附錄 A 修改 nginx 站台設定](nexus/90-config-change-nginx.md)
-  - [附錄 B 修改 Nexus 主設定](nexus/91-config-change-restart.md)
-  - [附錄 C 備份](nexus/92-backup.md)
-  - [附錄 D 從備份還原](nexus/93-restore.md)
-  - [附錄 E 以 API 建立 Docker Hub proxy 設定](nexus/94-docker-proxy-api.md)
-  - [附錄 F 以 API 設定 Docker Hub 白名單](nexus/95-allowlist-api.md)
-  - [Nexus Repository 維運](nexus/operations.md)
-
-<!-- end chapters -->
+- **日常維運**：左側選單「維運」，或直接看 [Step CA](stepca/operations.md)、[Harbor](harbor/operations.md)、[Nexus](nexus/operations.md) 的維運頁。修改設定、備份與還原都在那裡。
+- **出問題時**：左側選單「疑難排解」，依症狀查 [Step CA](stepca/troubleshooting.md)、[Harbor](harbor/troubleshooting.md)、[Nexus](nexus/troubleshooting.md)。
 
 ## 例外與邊界情況
 
-| 情況 | 處理方式 |
-|---|---|
-| 在錯誤的帳號建立 secret（例如 Docker Hub token 建在個人帳號，不在 nexus 帳號） | 以管線搬到正確帳號，內容不顯示；再刪除錯誤帳號的那一份 |
-| 以 `sudo -iu`、`su -` 切換帳號後，`systemctl --user` 出現 `Failed to connect to bus` | 這兩種切換方式不會建立登入 session。帳號建立時已在 profile 設好 `XDG_RUNTIME_DIR`；也可以改用 `sudo systemctl --user -M <帳號>@ ...` |
-| Harbor 第一次掃描時還沒有 Trivy 資料庫 | 掃描會失敗，訊息為 `--skip-db-update cannot be specified on the first run`。先完成 Harbor 第 6 章載入資料庫 |
-| 用戶端從 Harbor 拉多平台 image 後，Harbor 沒有馬上出現 tag | 正常現象。Harbor 會等 manifest list 中的其他平台，約 400 秒後才保留已快取的平台。podman 以 GET 拉取時，Harbor 不會加 tag；Docker 用戶端會先送 HEAD 查 tag，Harbor 收到後才加上 tag |
-| 外網中斷（Nexus 連不上 Docker Hub） | Nexus 已快取的 image 可照常拉取；尚未快取的會失敗。不需處理，外網恢復後自動回復 |
-| Harbor 與 Nexus 之間斷線 | Harbor 每 5 分鐘做一次健康檢查，endpoint 被標為 unhealthy 後只提供有 tag 的本機快取；podman 拉取的快取沒有 tag，會失敗。請優先恢復這段連線 |
-| Harbor `dockerhub` 專案超過配額 | 用戶端仍能拉取，但 Harbor 不再快取新 image，每次都經 Nexus 轉送。請清理舊 image，或調高配額 |
-| 憑證已經過期（例如主機關機超過 30 天） | CA 允許過期後續簽，timer 或 sidecar 會自動補簽。驗證腳本涵蓋這個情境 |
-| 要更換 Nexus 的 secret 加密金鑰 | 不要直接替換 secret，否則既有加密資料會無法解開。請新增金鑰並呼叫 re-encrypt API |
+建置與使用時可能遇到的特殊情況，以及怎麼處理。
+
+### secret 建在錯誤的帳號
+
+例如 Docker Hub token 建在個人帳號，不在 nexus 帳號。以管線搬到正確帳號，內容不顯示；再刪除錯誤帳號的那一份。
+
+### 切換帳號後 systemctl --user 失敗
+
+以 `sudo -iu`、`su -` 切換帳號後，`systemctl --user` 出現 `Failed to connect to bus`。這兩種切換方式不會建立登入 session。帳號建立時已在 profile 設好 `XDG_RUNTIME_DIR`；也可以改用 `sudo systemctl --user -M <帳號>@ ...`。
+
+### Harbor 第一次掃描時還沒有 Trivy 資料庫
+
+掃描會失敗，訊息為 `--skip-db-update cannot be specified on the first run`。先完成 Harbor 第 6 章載入資料庫。
+
+### 用戶端從 Harbor 拉多平台 image 後，Harbor 沒有馬上出現 tag
+
+正常現象。Harbor 會等 manifest list 中的其他平台，約 400 秒後才保留已快取的平台。podman 以 GET 拉取時，Harbor 不會加 tag；Docker 用戶端會先送 HEAD 查 tag，Harbor 收到後才加上 tag。
+
+### 外網中斷
+
+Nexus 連不上 Docker Hub 時：Nexus 已快取的 image 可照常拉取；尚未快取的會失敗。不需處理，外網恢復後自動回復。
+
+### Harbor 與 Nexus 之間斷線
+
+Harbor 每 5 分鐘做一次健康檢查，endpoint 被標為 unhealthy 後只提供有 tag 的本機快取；podman 拉取的快取沒有 tag，會失敗。請優先恢復這段連線。
+
+### Harbor `dockerhub` 專案超過配額
+
+用戶端仍能拉取，但 Harbor 不再快取新 image，每次都經 Nexus 轉送。請清理舊 image，或調高配額。
+
+### 憑證已經過期
+
+例如主機關機超過 30 天。CA 允許過期後續簽，timer 或 sidecar 會自動補簽。驗證腳本涵蓋這個情境。
+
+### 要更換 Nexus 的 secret 加密金鑰
+
+不要直接替換 secret，否則既有加密資料會無法解開。請新增金鑰並呼叫 re-encrypt API。
 
 ## 指標
 
@@ -277,8 +271,18 @@ flowchart TD
 | Nexus blob store 用量 | 小於 40 GiB | Nexus 的 soft quota 警告 |
 | 備份還原演練 | 每季一次並通過 | Nexus 附錄 C/D 與還原演練腳本 |
 
-## 相關文件
+## 角色與責任
 
-- [架構](architecture.md)
-- [檢查清單](checklists.md)
-- 各元件的「維運」頁與「疑難排解」頁
+RACI：R 負責執行，A 最終負責，C 事先諮詢，I 事後告知。角色是建議值，請依組織調整。
+
+| 步驟 | 負責執行（R） | 最終負責（A） | 事先諮詢（C） | 事後告知（I） |
+|---|---|---|---|---|
+| 建立 DNS 記錄 | 網路管理員 | 平台負責人 | 平台管理員 | |
+| 建置 Step CA、保管 CA 密碼 | 平台管理員 | 資安負責人 | | 平台負責人 |
+| 建置 Harbor | 平台管理員 | 平台負責人 | 資安負責人（防火牆規則） | 開發團隊 |
+| 建置 Nexus | 平台管理員 | 平台負責人 | | 開發團隊 |
+| 建立 Docker Hub token | Docker Hub 帳號持有人 | 平台負責人 | 資安負責人 | 平台管理員 |
+| 設定 proxy cache | 平台管理員 | 平台負責人 | 資安負責人（對外連線） | 開發團隊 |
+| 設定 Trivy 資料庫自動更新 | 平台管理員 | 資安負責人 | | 開發團隊 |
+| 維護 Docker Hub 白名單 | 平台管理員 | 資安負責人 | 開發團隊（需要的 image） | 開發團隊 |
+| 備份還原演練 | 平台管理員 | 平台負責人 | | 資安負責人 |
