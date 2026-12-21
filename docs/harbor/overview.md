@@ -16,15 +16,15 @@ Harbor 是內部的 image 倉庫，在不能上網的網路中運作，並能離
 
 ```mermaid
 flowchart LR
-  client["Client"] -- "HTTPS" --> nginx
+  client["Client"] --> nginx
   subgraph H["Harbor 主機"]
-    nginx["nginx"] --> harbor["Harbor"]
+    nginx["nginx"] --> harbor["Harbor<br/>Proxy Cache 專案"]
     trivy["Trivy"]
     timer["systemd timer"]
   end
-  harbor -- "Proxy Cache" --> nexus["Nexus"]
-  trivy -- "漏洞資料庫" --> nexus
-  timer -- "續簽憑證" --> ca["Step CA"]
+  harbor --> nexus["Nexus"]
+  trivy --> nexus
+  timer --> ca["Step CA"]
 ```
 
 **名詞**
