@@ -1,39 +1,39 @@
 ---
 slug: /
-title: 開始之前
+title: 平台總覽
 sidebar_position: 1
 ---
 
 # 內部平台建置與維運手冊
 
-這份手冊說明如何從零建置三個互相依賴的內部服務，並讓它們長期自動運作：
+公司裡的機器需要從 Docker Hub 拉 container image，但我們不希望每台機器都直接連外網，也不希望任何 image 都能被拉進來。這套平台解決的就是這件事：
 
-| 服務 | 主機 | 用途 |
-|---|---|---|
-| **Step CA** | `ca.example.internal`（10.0.0.3） | 內部憑證機構，簽發並自動續簽所有服務的 TLS 憑證 |
-| **Harbor** | `harbor.example.internal`（10.0.0.71） | image 倉庫，不能連外網；以離線資料庫做 Trivy 弱點掃描與 SBOM |
-| **Nexus Repository** | `nexus.example.internal`（10.0.0.72） | 唯一可以上網的主機；存放檔案，並替 Harbor 代理 Docker Hub |
+- **大家只向內部的 Harbor 拉 image。** Harbor 自己不能上網，由 Nexus 代替它向 Docker Hub 下載。
+- **只拉得到管理員允許的 image。** Nexus 用白名單擋掉其他 image。
+- **拉進來的 image 會自動做弱點掃描。**
+- **HTTPS 憑證不用人工更換。** 內部的憑證機構 Step CA 會在憑證到期前自動續簽。
 
-:::note 範例值
-主機名稱、IP 與帳號都是範例值。照著做時，請換成你環境的值。
-:::
-
-## 這份手冊怎麼來的
-
-每一章的指令，都是實機驗證時錄影執行的同一份指令檔，不是事後整理。每個指令檔在全新主機上從頭跑過，再用一組驗證腳本確認結果，例如憑證到期前會自動續簽、Harbor 確實無法直接上網、快取在上游中斷時仍可使用。完整清單見[驗證項目一覽](verification.md)。
-
-## 閱讀順序
-
-1. [架構](architecture.md)：三台主機的角色、信任鏈、資料流與設計取捨。
-2. [建置 SOP](sop.md)：建置順序、誰負責什麼、例外狀況怎麼處理。
-3. 依序建置：[Step CA](stepca/overview.md) → [Harbor](harbor/overview.md) → [Nexus](nexus/overview.md)。Harbor 的 proxy cache（第 9 章）要等 Nexus 第 10 章完成後再做。
-4. 上線前後對照[檢查清單](checklists.md)。
-
-## 最快看到成果
-
-三個服務都建好後，用戶端只要把 image 名稱前面加上 Harbor 的 proxy cache 專案，就能經由 Nexus 從 Docker Hub 拉取 image，拉進來的 image 會自動做弱點掃描：
+對使用者來說，差別只在 image 名稱前面多了 Harbor 的位址：
 
 ```bash
 # 原本：docker.io/library/alpine:3.21
 podman pull harbor.example.internal/dockerhub/library/alpine:3.21
 ```
+
+## 你想做什麼
+
+- **第一次建置整套平台**：從[建置 SOP](sop.md)開始，它會告訴你先做哪個服務、每一步做完的樣子。
+- **先了解整體怎麼運作**：看[架構](architecture.md)，有連線圖和設計取捨。
+- **在自己的機器上拉 image**：看 Harbor [第 11 章](harbor/11-client-pull.md)。
+- **想多允許一個 Docker Hub image**：看 [Nexus 維運](nexus/operations.md)的「Docker Hub 白名單」。
+- **日常維運**：[Step CA](stepca/operations.md)、[Harbor](harbor/operations.md)、[Nexus](nexus/operations.md)。
+- **出問題了**：依症狀查 [Step CA](stepca/troubleshooting.md)、[Harbor](harbor/troubleshooting.md)、[Nexus](nexus/troubleshooting.md) 的疑難排解。
+- **想知道為什麼白名單擋不住某些拉取**：看〈[關於白名單與 digest](nexus/about-allowlist-digest.md)〉。
+
+## 三個服務
+
+- **[Step CA](stepca/overview.md)**：內部的憑證機構，替其他兩個服務簽發 HTTPS 憑證。
+- **[Harbor](harbor/overview.md)**：內部的 image 倉庫，大家都向它拉 image。
+- **[Nexus Repository](nexus/overview.md)**：唯一能上網的主機，替 Harbor 向 Docker Hub 下載，並負責白名單。
+
+本手冊的主機名稱與 IP 都是範例值，照著做時請換成你環境的值。每一章的指令都在實機上執行並錄影驗證過，見[驗證項目一覽](verification.md)。

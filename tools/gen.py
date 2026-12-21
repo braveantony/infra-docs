@@ -266,6 +266,21 @@ def check_handwritten(d, comp):
             sys.exit(f"{comp}/{src} 已變更：請把變更同步到手寫頁 {f}，再把 front matter 的 source_sha256 改成 {want}")
 
 
+def check_sidebar():
+    """左側選單是手寫的（sidebars.js）：每一頁都要列在裡面，新章節忘了加就失敗，不會默默從選單消失。
+    頁面 id 是「目錄/檔名去掉開頭編號」，例如 nexus/13-allowlist-client.md 是 nexus/allowlist-client；
+    各元件的總覽頁由 component('名稱', '目錄', …) 當分類首頁"""
+    side = (OUT.parent / "sidebars.js").read_text(encoding="utf-8")
+    missing = []
+    for f in sorted(OUT.rglob("*.md")):
+        rel = f.relative_to(OUT)
+        doc = "/".join([*rel.parts[:-1], re.sub(r"^\d+[-_.]", "", f.stem)])
+        ok = f"'{doc}'" in side or (f.stem == "overview" and f"'{rel.parts[0]}', [" in side)
+        if not ok:
+            missing.append(doc)
+    if missing:
+        sys.exit("sidebars.js 沒有列出這些頁面，請加到適當的分組：" + "、".join(missing))
+
 def fill_sop_chapters(docs):
     """把 sop.md 內 <!-- chapters:<元件>:<起>-<迄> --> 與 <!-- end chapters --> 之間換成章節清單；appendix 代表附錄與維運頁"""
     sop = docs / "sop.md"
@@ -323,6 +338,7 @@ def main():
     if bad:
         sys.exit("LEAK: internal identifiers remain in " + ", ".join(bad))
     fill_sop_chapters(OUT)
+    check_sidebar()
     print(f"generated {sum(1 for _ in OUT.rglob('*.md'))} pages and {sum(1 for _ in OUT.rglob('img/*.png'))} screenshots, no internal identifiers")
 
 if __name__ == "__main__":
