@@ -252,7 +252,8 @@ def step_page(path, chapter, pos, comp_title, local):
     return clean("\n".join(out))
 
 # 手寫頁與它對應的手冊來源；來源改了，手寫頁的 source_sha256 就對不上，產生器直接失敗
-HANDWRITTEN = {"overview.md": "manual-head.txt", "operations.md": "manual-tail.txt"}
+# 疑難排解頁是從維運頁拆出來的，一樣對應手冊結尾
+HANDWRITTEN = {"overview.md": "manual-head.txt", "operations.md": "manual-tail.txt", "troubleshooting.md": "manual-tail.txt"}
 
 def check_handwritten(d, comp):
     for page, src in HANDWRITTEN.items():

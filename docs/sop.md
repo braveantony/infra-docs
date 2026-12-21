@@ -220,7 +220,7 @@ flowchart TD
 
 ## 建置完成之後
 
-日常維運、修改設定、備份還原都在各元件目錄的「附錄」與「維運與疑難排解」：
+日常維運、修改設定、備份還原都在各元件目錄的「附錄」與「維運」頁；出問題時查各元件的「疑難排解」頁：
 
 <!-- chapters:stepca:appendix -->
 
@@ -228,7 +228,7 @@ flowchart TD
   - [附錄 A 修改 ca.json 並重啟](stepca/90-config-change-restart.md)
   - [附錄 B 修改 ca.json 不重啟](stepca/91-config-change-sighup.md)
   - [附錄 C 備份](stepca/92-backup.md)
-  - [Step CA 維運與疑難排解](stepca/operations.md)
+  - [Step CA 維運](stepca/operations.md)
 
 <!-- end chapters -->
 
@@ -236,7 +236,7 @@ flowchart TD
 
 - **Harbor**：
   - [附錄 A 以 API 建立 Proxy Cache 設定](harbor/90-proxy-cache-api.md)
-  - [Harbor 維運與疑難排解](harbor/operations.md)
+  - [Harbor 維運](harbor/operations.md)
 
 <!-- end chapters -->
 
@@ -249,7 +249,7 @@ flowchart TD
   - [附錄 D 從備份還原](nexus/93-restore.md)
   - [附錄 E 以 API 建立 Docker Hub proxy 設定](nexus/94-docker-proxy-api.md)
   - [附錄 F 以 API 設定 Docker Hub 白名單](nexus/95-allowlist-api.md)
-  - [Nexus Repository 維運與疑難排解](nexus/operations.md)
+  - [Nexus Repository 維運](nexus/operations.md)
 
 <!-- end chapters -->
 
@@ -281,4 +281,4 @@ flowchart TD
 
 - [架構](architecture.md)
 - [檢查清單](checklists.md)
-- 各元件的「維運與疑難排解」頁
+- 各元件的「維運」頁與「疑難排解」頁
