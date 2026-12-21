@@ -255,6 +255,14 @@ def check_handwritten(d, comp):
             sys.exit(f"{comp}/{src} 已變更：請把變更同步到手寫頁 {f}，再把 front matter 的 source_sha256 改成 {want}")
 
 
+def check_images():
+    """docs/ 底下沒有任何頁面引用的圖片就失敗，避免舊截圖留在網站上"""
+    used = {m for p in OUT.rglob("*.md") for m in re.findall(r"img/([\w.-]+\.png)", p.read_text(encoding="utf-8"))}
+    unused = sorted(str(p.relative_to(OUT)) for p in OUT.rglob("img/*.png") if p.name not in used)
+    if unused:
+        sys.exit("沒有頁面引用的圖片，請刪除：" + ", ".join(unused))
+
+
 def check_sidebar():
     """左側選單是手寫的（sidebars.js）：每一頁都要列在裡面，新章節忘了加就失敗，不會默默從選單消失。
     頁面 id 是「目錄/檔名去掉開頭編號」，例如 nexus/13-allowlist-client.md 是 nexus/allowlist-client；
@@ -357,6 +365,7 @@ def main():
         sys.exit("LEAK: internal identifiers remain in " + ", ".join(bad))
     fill_sop_chapters(OUT)
     check_sidebar()
+    check_images()
     print(f"generated {sum(1 for _ in OUT.rglob('*.md'))} pages and {sum(1 for _ in OUT.rglob('img/*.png'))} screenshots, no internal identifiers")
 
 if __name__ == "__main__":
