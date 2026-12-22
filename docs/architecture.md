@@ -98,7 +98,7 @@ flowchart LR
 1. Client 向 Harbor 拉取 image，例如 `harbor.example.internal/dockerhub/library/alpine:3.21`。
 2. Harbor 每次都先向 Nexus 確認這個 image，就算自己已有副本也一樣。
 3. Nexus 用 Routing Rule 比對白名單。不在白名單就拒絕，Client 會看到 `not found`；Harbor 已有的副本也不會提供。
-4. 在白名單內：Nexus 有副本就直接回傳，沒有就用 Docker Hub 帳號向 Docker Hub 下載。
+4. 在白名單內：Nexus 有副本就直接回傳，沒有就用 Docker Hub 帳號向 Docker Hub 下載。Docker Hub 換版時，最多晚 24 小時才拿得到，見〈[關於 latest 與更新時間](harbor/about-latest.md)〉。
 5. image 原路回傳。Nexus 與 Harbor 各留一份副本，Harbor 同時用 Trivy 掃描弱點。
 6. 副本不會無限增加：Nexus 刪除 90 天沒人下載的，Harbor 刪除 14 天沒人拉取的。
 

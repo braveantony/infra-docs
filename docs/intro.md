@@ -28,6 +28,7 @@ podman pull harbor.example.internal/dockerhub/library/alpine:3.21
 - **想多允許一個 Docker Hub image**：看 [Nexus 維運](nexus/operations.md)的「Docker Hub 白名單」。
 - **日常維運**：[Step CA](stepca/operations.md)、[Harbor](harbor/operations.md)、[Nexus](nexus/operations.md)。
 - **出問題了**：依症狀查 [Step CA](stepca/troubleshooting.md)、[Harbor](harbor/troubleshooting.md)、[Nexus](nexus/troubleshooting.md) 的疑難排解。
+- **想知道拉 `latest` 會不會拿到最新版**：看〈[關於 latest 與更新時間](harbor/about-latest.md)〉。
 - **想知道為什麼白名單擋不住某些拉取**：看〈[關於白名單與 digest](nexus/about-allowlist-digest.md)〉。
 
 ## 三個服務

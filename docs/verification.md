@@ -42,6 +42,10 @@ sidebar_position: 40
   - 最近一次通過 2026-12-14，在 10.0.0.71 以 root 執行：`v09-renew-walkthrough.sh`
 - client 透過 Harbor proxy cache 拉取 Docker Hub image（Harbor → Nexus → Docker Hub），Harbor 本身仍無法直接上網
   - 最近一次通過 2026-12-14，在 10.0.0.71 以 ops 執行：`v10-proxy-cache.sh`
+- 拉取 tag 時，Harbor 每次都問 Nexus，Nexus 記住的答案超過 1440 分鐘才上網問 Docker Hub
+  - 最近一次通過 2026-12-22，在 10.0.0.71 以 ops 執行：`v12-latest-upstream-check.sh`
+- 上游把 latest 換成新版後，要等 Nexus 記住的答案過期才拿得到新版；清除快取可以立即拿到
+  - 最近一次通過 2026-12-22，在 10.0.0.71 以 ops 執行：`v13b-latest-lab-update.sh`
 
 ### 準備與收尾
 
@@ -53,6 +57,10 @@ sidebar_position: 40
   - 最近一次通過 2026-12-14，在 10.0.0.71 以 ops 執行：`v08a-test-images.sh`
 - 刪除第 9 章建立的 Proxy Cache 設定（專案 dockerhub 與其快取、registry endpoint nexus-dockerhub、GC 排程），以便照網頁步驟從頭重建驗證
   - 最近一次通過 2026-12-14，在 10.0.0.71 以 root 執行：`v11-remove-proxy-cache.sh`
+- 驗證準備：建立隔離的測試環境（假的 Docker Hub、測試用 Nexus 與 Harbor），只開在本機 127.0.0.1
+  - 最近一次通過 2026-12-22，在 10.0.0.71 以 ops 執行：`v13a-latest-lab-up.sh`
+- 驗證結束：移除隔離的測試環境，確認正式的 Harbor 沒有受影響
+  - 最近一次通過 2026-12-22，在 10.0.0.71 以 ops 執行：`v13c-latest-lab-down.sh`
 
 ## Nexus Repository
 
@@ -100,6 +108,10 @@ sidebar_position: 40
   - 最近一次通過 2026-12-16，在 10.0.0.71 以 ops 執行：`v13b-allowlist-client.sh`
 - 第 13 章驗證項目第 26 項的佐證：Docker Hub 上 ubi10 的組成，與 Nexus 實際收到的請求
   - 最近一次通過 2026-12-16，在 10.0.0.71 以 ops 執行：`v14-digest-bypass-requests.sh`
+- 正式 Nexus 上決定多久上網問一次 Docker Hub 的設定值
+  - 最近一次通過 2026-12-22，在 10.0.0.72 以 nexus 執行：`v15-max-age-production.sh`
+- 決定 tag 多久重新確認的是 Maximum metadata age，不是 Maximum component age
+  - 最近一次通過 2026-12-22，在 10.0.0.71 以 ops 執行：`v16-tag-age-setting.sh`
 
 ### 準備與收尾
 

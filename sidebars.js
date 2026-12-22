@@ -13,6 +13,7 @@ module.exports = {
     group('認識平台', [
       'architecture',
       doc('nexus/about-allowlist-digest', '關於白名單與 digest'),
+      doc('harbor/about-latest', '關於 latest 與更新時間'),
     ], false),
     group('建置', [
       'sop',
@@ -43,6 +44,6 @@ module.exports = {
       doc('harbor/troubleshooting', 'Harbor'),
       doc('nexus/troubleshooting', 'Nexus Repository'),
     ], false),
-    group('驗證與檢查', ['checklists', 'verification'], false),
+    group('驗證與檢查', ['checklists', 'verification', doc('nexus/verify-latest', 'latest 更新時間的驗證過程')], false),
   ],
 };

@@ -1,6 +1,6 @@
 ---
 title: "Nexus Repository 維運"
-source_sha256: e4945c2ed854
+source_sha256: c163c0bbf85d
 sidebar_position: 99
 ---
 
@@ -102,6 +102,32 @@ curl --cacert root_ca.crt -u <帳號> -O \
 1. Security → Users → harbor-pull → Change password。
 2. 依第 10 章第 5 步的步驟13 重建 podman secret `nexus-harbor-pull`。
 3. 在 Harbor 主機重跑 Harbor 第 9 章，更新帳密並 ping。
+
+### 立即取得 Docker Hub 的新版
+
+Docker Hub 剛換版時，拉取到的可能還是舊版，最多晚 24 小時，原因見〈[關於 latest 與更新時間](../harbor/about-latest.md)〉。不想等時，照下面做。不會刪除 image，也不需重啟。
+
+先依[第 12 章](./12-allowlist.md)第 1 步登入並進入管理介面，再做下面三步：
+
+1. 左側選單 Repository 底下點 Repositories
+2. 點 dockerhub-proxy
+3. 按 Invalidate cache
+
+![進入儲存庫列表](./img/nexus-refresh-2-a-nav.png)
+
+*畫面：進入儲存庫列表*
+
+![在 dockerhub-proxy 按 Invalidate cache](./img/nexus-refresh-2-b-invalidate.png)
+
+*畫面：在 dockerhub-proxy 按 Invalidate cache*
+
+最後在 client 重新拉取：
+
+```bash
+podman pull harbor.example.internal/dockerhub/library/alpine:latest
+```
+
+這會影響 `dockerhub-proxy` 的所有 image：每個 tag 在下一次拉取時，Nexus 都會重新問 Docker Hub。
 
 ### Docker Hub 白名單
 
