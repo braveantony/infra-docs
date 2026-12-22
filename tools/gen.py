@@ -243,9 +243,11 @@ def step_page(path, chapter, pos, comp_title, local):
 # 手寫頁與它對應的手冊來源；來源改了，手寫頁的 source_sha256 就對不上，產生器直接失敗
 # 疑難排解頁是從維運頁拆出來的，一樣對應手冊結尾
 HANDWRITTEN = {"overview.md": "manual-head.txt", "operations.md": "manual-tail.txt", "troubleshooting.md": "manual-tail.txt"}
+# 只有某個元件才有的手寫頁
+HANDWRITTEN_EXTRA = {"harbor": {"client-trust.md": "manual-tail.txt"}}
 
 def check_handwritten(d, comp):
-    for page, src in HANDWRITTEN.items():
+    for page, src in {**HANDWRITTEN, **HANDWRITTEN_EXTRA.get(comp, {})}.items():
         f = d / page
         want = hashlib.sha256((SRC / comp / src).read_bytes()).hexdigest()[:12]
         if not f.exists():

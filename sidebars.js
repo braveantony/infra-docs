@@ -34,7 +34,7 @@ module.exports = {
     group('維運', [
       group('Step CA', [doc('stepca/operations', '日常維運'), doc('stepca/config-change-restart', '修改 ca.json 並重啟'),
         doc('stepca/config-change-sighup', '修改 ca.json 不重啟'), doc('stepca/backup', '備份')]),
-      doc('harbor/operations', 'Harbor'),
+      group('Harbor', [doc('harbor/operations', '日常維運'), doc('harbor/client-trust', 'Client 信任 Root CA')]),
       group('Nexus Repository', [doc('nexus/operations', '日常維運'), doc('nexus/config-change-nginx', '修改 nginx 站台設定'),
         doc('nexus/config-change-restart', '修改 Nexus 主設定'), doc('nexus/backup', '備份'), doc('nexus/restore', '從備份還原')]),
     ], false),
