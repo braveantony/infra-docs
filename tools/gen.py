@@ -300,6 +300,58 @@ def fill_sop_chapters(docs):
     sop.write_text(s2, encoding="utf-8")
 
 
+def fill_recorded_steps(docs):
+    """手寫頁裡的 <!-- run: <步驟檔> <步驟> --> 與 <!-- end run --> 之間，換成步驟檔的指令、參數說明，以及錄影裡的執行結果。
+    步驟的寫法是「段落序號.步驟編號」，沒有分段的檔案只寫編號。含 echo "PASS 的行只給錄影自動核對用，不放上頁面。
+    引用了某個步驟檔就要用到它的每一步，漏掉的話讀者照做會缺指令，所以直接失敗"""
+    def steps(rel):
+        text = (SRC / rel).read_text(encoding="utf-8")
+        comp, stem = pathlib.Path(rel).parts[0], pathlib.Path(rel).stem
+        def order(f):
+            a = re.search(r"-a(\d+)$", f.stem)
+            return (f.parent.name, int(a.group(1)) if a else 1)
+        runs = [f for f in (SRC / comp / "evidence").glob(f"*/{stem}*.txt")
+                if re.fullmatch(rf"{re.escape(stem)}(-a\d+)?", f.stem) and f.read_text(encoding="utf-8").rstrip().endswith("exit=0")]
+        if not runs:
+            sys.exit(f"{rel}: 找不到通過的錄影")
+        rec, found, sec = max(runs, key=order).read_text(encoding="utf-8").splitlines(), {}, 0
+        for num, desc, code, params in parse_steps(text):
+            if num == "§":
+                sec += 1
+                continue
+            head = f"# {num}. {desc[0]}"
+            if head not in rec:
+                sys.exit(f"{rel}: 錄影裡沒有「{head}」，步驟檔改過，請重新錄影")
+            # 錄影以 bash -v 印出指令，去掉步驟檔裡有的行，剩下的就是輸出
+            body, src = rec[rec.index(head) + 1:], set(text.splitlines())
+            end = next((i for i, l in enumerate(body) if re.match(r"^(# \d+\. |#§ |: __STEP_COMPLETE__)", l)), len(body))
+            if any(l and l not in body[:end] for l in code.splitlines()):
+                sys.exit(f"{rel}: 「{head}」的指令和錄影不同，請重新錄影")
+            out = [l for l in body[:end] if l not in src and not l.startswith("PASS") and not re.match(r"^#    - ", l)]
+            code = "\n".join(l for l in code.splitlines() if 'echo "PASS' not in l)
+            block = f"```bash\n{code}\n```\n"
+            if params:
+                block += "\n" + "\n".join(f"- {md_inline(x)}" for x in params) + "\n"
+            found[f"{sec}.{num}" if sec else num] = clean(block + "\n" + output_block(out, code))
+        return found
+    for f in sorted(docs.rglob("*.md")):
+        s, files, used = f.read_text(encoding="utf-8"), {}, set()
+        def block(m):
+            rel, key = m.group(1), m.group(2)
+            if rel not in files:
+                files[rel] = steps(rel)
+            if key not in files[rel]:
+                sys.exit(f"{f}: {rel} 沒有步驟 {key}")
+            used.add((rel, key))
+            return f"<!-- run: {rel} {key} -->\n\n{files[rel][key]}\n<!-- end run -->"
+        s2 = re.sub(r"<!-- run: (\S+) (\S+) -->\n.*?<!-- end run -->", block, s, flags=re.S)
+        missing = [f"{rel} {k}" for rel, found in files.items() for k in found if (rel, k) not in used]
+        if missing:
+            sys.exit(f"{f}: 沒有用到這些步驟：" + "、".join(missing))
+        if s2 != s:
+            f.write_text(s2, encoding="utf-8")
+
+
 # 依標題開頭分類：準備與收尾、修補紀錄；其餘是驗證本身
 PREP = ("驗證工具", "驗證準備", "驗證前置", "驗證結束", "刪除", "從零重跑", "還原演練收尾")
 FIX = ("修正", "修補")
@@ -361,6 +413,7 @@ def main():
             verify_rows.append((comp_title, v.name, m.get("title", ""), runner if host == "local" else host,
                                 m.get("user", ""), last_pass(comp, v.stem)))
     (OUT / "verification.md").write_text(clean(verification_page(verify_rows)) + "\n", encoding="utf-8")
+    fill_recorded_steps(OUT)
     # 以解碼 HTML 字元參照後的內容檢查，編碼過的內部名稱也抓得到
     bad = [str(p) for p in OUT.rglob("*.md*") if LEAK.search(html.unescape(p.read_text(encoding="utf-8")))]
     if bad:

@@ -4,7 +4,7 @@ Step CA + Harbor + Nexus 建置與維運手冊的 Docusaurus 網站，發布於 
 
 - 手寫頁面：照 [astack](https://github.com/braveantony/agnet-skills) 的 `writing-documentation` skill 撰寫。
   - `docs/intro.md`（平台總覽）、`architecture.md`（架構）、`sop.md`（建置 SOP）、`checklists.md`（上線檢查清單）。
-  - 各元件的 `overview.md`（總覽）、`operations.md`（維運）、`troubleshooting.md`（疑難排解），以及 `docs/harbor/client-trust.md`（Client 信任 Root CA）、`docs/nexus/about-allowlist-digest.md`、`docs/harbor/about-latest.md`（說明頁），`docs/nexus/verify-latest.md`（驗證過程，執行結果取自錄影）。
+  - 各元件的 `overview.md`（總覽）、`operations.md`（維運）、`troubleshooting.md`（疑難排解），以及 `docs/harbor/client-trust.md`（Client 信任 Root CA）、`docs/nexus/about-allowlist-digest.md`、`docs/harbor/about-latest.md`（說明頁），`docs/nexus/verify-latest.md`（動手驗證的步驟；`<!-- run: … -->` 裡的指令與執行結果由 `tools/gen.py` 從步驟檔和錄影填入）。
   - `overview.md`、`operations.md`、`troubleshooting.md`、`client-trust.md` 的 front matter 有 `source_sha256`，記錄對應手冊段落的指紋。手冊改了，產生器會失敗，提醒同步更新。
 - 自動產生的頁面：各元件的章節頁、附錄頁、`docs/verification.md`，由 `tools/gen.py` 從實機驗證過的指令檔產生，請勿手動修改。
 - 左側選單：`sidebars.js` 手寫，每一頁都要列在裡面，漏掉時產生器會失敗。

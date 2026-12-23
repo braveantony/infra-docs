@@ -1,311 +1,544 @@
 ---
-title: latest 更新時間的驗證過程
+title: 驗證 latest 多久更新
 sidebar_position: 97
 ---
 
-# latest 更新時間的驗證過程
+# 驗證 latest 多久更新
 
-這一頁記錄〈[關於 latest 與更新時間](../harbor/about-latest.md)〉的每個說法是怎麼測出來的，包含 Nexus 上的設定、量測方法、執行結果，以及沒有測到的部分。
+照這一頁複製貼上，就能自己看到 Docker Hub 換版後什麼時候才拉得到新版，以及怎麼馬上拿到。原因的說明在〈[關於 latest 與更新時間](../harbor/about-latest.md)〉。
 
-證實的結論：
+內容分成兩部分，可以只做其中一個：
 
-- 決定 tag 多久重新確認的，是 Nexus 的 **Maximum metadata age**，目前是 1440 分鐘，也就是 24 小時。
-- 24 小時內重複拉取，Nexus 不會上網，`latest` 也一樣。
-- 上游換版後，要等時間到了再拉一次，才拿得到新版。
-- 按 Invalidate cache 後，下一次拉取就會重新問 Docker Hub。
+- **測試環境**：前置作業、驗證項目、清理三段，約 5 分鐘。Docker Hub 什麼時候換版，我們沒辦法控制，所以架一個假的 Docker Hub，由你自己換版。不會碰到正式環境。
+- **[正式環境](#在正式環境觀察)**：約 2 分鐘。只拉取 image 和查看紀錄，不改任何設定。
 
-下面的執行結果都直接取自錄影。`PASS` 開頭的行，是腳本自動核對後判定通過。
+指令下方的「執行結果」是實際執行的輸出，讓你和自己的畫面對照。ID 和版本的最後一碼可能不同。
 
-## Nexus 上的設定
+## 前置作業
 
-位置在 Nexus 管理介面：Repository → Repositories → `dockerhub-proxy`，往下捲到 Proxy 區塊。建立時的完整步驟在[第 10 章](./10-docker-proxy.md)第 3 步。
+準備一台裝了 Docker、連得到 Docker Hub 的主機，或自己的電腦，要有 3 GB 以上的可用記憶體。
+
+- Linux 主機：先執行 `sudo -i` 切換成 root。
+- 從頭到尾使用同一個終端機。
+
+完成後會有兩個測試用的 container：
+
+- `lab-hub`：假的 Docker Hub。
+- `lab-nexus`：測試用 Nexus，裡面有兩個 proxy 儲存庫。`hub-1min` 把答案記住 1 分鐘，`hub-1440min` 和正式環境一樣記住 1440 分鐘，也就是 24 小時。
+
+### 1. 建立測試用的目錄與網路
+
+<!-- run: nexus/verify/v17-latest-diy-lab.sh 1.1 -->
+
+```bash
+mkdir -m 700 ~/latest-lab
+cd ~/latest-lab
+docker network create latest-lab
+```
+
+- `~/latest-lab`：放這次的設定檔，最後會整個刪除
+- `docker network create`：讓兩個測試用的 container 用名稱找到對方
+
+**執行結果**
+
+```output
+18765e2489e3e0e6785c92d84ef722b5e26215ae28c156c1299e8c9fa9dd4608
+```
+
+<!-- end run -->
+
+### 2. 啟動假的 Docker Hub
+
+<!-- run: nexus/verify/v17-latest-diy-lab.sh 1.2 -->
+
+```bash
+docker run -q -d --name lab-hub --network latest-lab \
+  -p 127.0.0.1:15000:5000 registry:3
+```
+
+- `registry:3`：官方的 image 倉庫程式，裡面放哪一版由你決定
+- `127.0.0.1:`：只有這台主機連得到
+
+**執行結果**
+
+```output
+adbafefdb10d3d4c9870061367e01c10832fed01e98c72574053d0852995bc9e
+```
+
+<!-- end run -->
+
+### 3. 啟動測試用 Nexus
+
+<!-- run: nexus/verify/v17-latest-diy-lab.sh 1.3 -->
+
+```bash
+docker run -q -d --name lab-nexus --network latest-lab \
+  -p 127.0.0.1:18081:8081 sonatype/nexus3:3.99.2
+```
+
+- `3.99.2`：和正式環境相同的版本
+
+**執行結果**
+
+```output
+aa5a8a5a692d087a6c3b9a4d8709fce43e3bf8a09aebf87fc7ebe943e0cb860f
+```
+
+<!-- end run -->
+
+### 4. 等 Nexus 啟動完成
+
+<!-- run: nexus/verify/v17-latest-diy-lab.sh 1.4 -->
+
+```bash
+curl -s -f -o /dev/null --retry 60 --retry-delay 3 --retry-all-errors \
+  http://127.0.0.1:18081/service/rest/v1/status/writable \
+  && echo "Nexus 已啟動"
+```
+
+- `--retry 60 --retry-delay 3`：每 3 秒試一次，最多 60 次；通常半分鐘左右會好
+
+**執行結果**
+
+```output
+Nexus 已啟動
+```
+
+<!-- end run -->
+
+### 5. 取得測試用 Nexus 的管理員帳密
+
+<!-- run: nexus/verify/v17-latest-diy-lab.sh 1.5 -->
+
+```bash
+docker exec lab-nexus sed 's/.*/user = "admin:&"/' \
+  /nexus-data/admin.password > nexus-login
+NEXUS=http://127.0.0.1:18081/service/rest/v1
+```
+
+- `nexus-login`：Nexus 第一次啟動時產生的隨機密碼，存成檔案給後面的 `curl -K` 使用，不會顯示在畫面上
+- `NEXUS`：Nexus 的 API 網址；中途換過終端機時，先回到 `~/latest-lab` 再執行一次這一行
+
+**執行結果**：指令沒有輸出，全部成功結束。
+
+<!-- end run -->
+
+### 6. 同意 Nexus 的授權條款
+
+<!-- run: nexus/verify/v17-latest-diy-lab.sh 1.6 -->
+
+```bash
+curl -s -K nexus-login $NEXUS/system/eula \
+  | sed 's/"accepted" : false/"accepted" : true/' > eula.json
+curl -s -K nexus-login -w 'HTTP %{http_code}\n' \
+  -H 'Content-Type: application/json' -d @eula.json $NEXUS/system/eula
+```
+
+- 條款全文在 `https://links.sonatype.com/products/nxrm/ce-eula`；沒有同意之前，Nexus 不提供 image
+- `HTTP 204`：設定成功
+
+**執行結果**
+
+```output
+HTTP 204
+```
+
+<!-- end run -->
+
+### 7. 開放測試用 Nexus 的連線與拉取
+
+<!-- run: nexus/verify/v17-latest-diy-lab.sh 1.7 -->
+
+```bash
+curl -s -K nexus-login -o /dev/null -w 'HTTP %{http_code}\n' \
+  -H 'Content-Type: application/json' -X PUT \
+  -d '{"enabled": true, "allowedIPs": [], "allowedDomains": ["lab-hub"]}' \
+  $NEXUS/security/ssrf-protection
+curl -s -K nexus-login -o /dev/null -w 'HTTP %{http_code}\n' \
+  -H 'Content-Type: application/json' -X PUT \
+  -d '["NexusAuthenticatingRealm", "DockerToken"]' \
+  $NEXUS/security/realms/active
+curl -s -K nexus-login -o /dev/null -w 'HTTP %{http_code}\n' \
+  -H 'Content-Type: application/json' -X PUT \
+  -d '{"enabled": true}' \
+  $NEXUS/security/anonymous
+```
+
+- 第一個指令：Nexus 預設不連內部網路的位址，這裡只放行 `lab-hub`
+- 後兩個指令：開放不登入就能拉取，省去 `docker login`；只適合測試環境，正式環境拉取 Docker Hub image 要帳號密碼
+- `HTTP 200` 或 `HTTP 204`：設定成功
+
+**執行結果**
+
+```output
+HTTP 200
+HTTP 204
+HTTP 200
+```
+
+<!-- end run -->
+
+### 8. 建立兩個 proxy 儲存庫
+
+兩個儲存庫只差在名稱和 Maximum metadata age，也就是 Nexus 把「這個 tag 現在是哪一版」的答案記住多久。
+
+<!-- run: nexus/verify/v17-latest-diy-lab.sh 1.8 -->
+
+```bash
+cat > hub-1min.json <<'JSON'
+{
+  "name": "hub-1min",
+  "online": true,
+  "storage": {"blobStoreName": "default", "strictContentTypeValidation": true},
+  "proxy": {
+    "remoteUrl": "http://lab-hub:5000",
+    "contentMaxAge": 1440,
+    "metadataMaxAge": 1
+  },
+  "negativeCache": {"enabled": true, "timeToLive": 1440},
+  "httpClient": {"blocked": false, "autoBlock": true},
+  "docker": {"v1Enabled": false, "forceBasicAuth": false, "pathEnabled": true},
+  "dockerProxy": {"indexType": "REGISTRY"}
+}
+JSON
+sed -e 's/hub-1min/hub-1440min/' \
+  -e 's/"metadataMaxAge": 1$/"metadataMaxAge": 1440/' \
+  hub-1min.json > hub-1440min.json
+curl -s -K nexus-login -w 'HTTP %{http_code}\n' \
+  -H 'Content-Type: application/json' -d @hub-1min.json \
+  $NEXUS/repositories/docker/proxy
+curl -s -K nexus-login -w 'HTTP %{http_code}\n' \
+  -H 'Content-Type: application/json' -d @hub-1440min.json \
+  $NEXUS/repositories/docker/proxy
+```
+
+- `metadataMaxAge`：就是網頁上的 Maximum metadata age，單位是分鐘。`hub-1min` 記住 1 分鐘，`hub-1440min` 和正式環境一樣記住 1440 分鐘
+- `contentMaxAge`：就是 Maximum component age，兩個都是 1440
+- `HTTP 201`：建立成功
+
+**執行結果**
+
+```output
+HTTP 201
+HTTP 201
+```
+
+<!-- end run -->
+
+## 驗證項目
+
+### 1. 在假的 Docker Hub 發布舊版
+
+<!-- run: nexus/verify/v17-latest-diy-lab.sh 2.1 -->
+
+```bash
+docker pull -q alpine:3.20
+docker pull -q alpine:3.21
+docker tag alpine:3.20 127.0.0.1:15000/app:latest
+docker push -q 127.0.0.1:15000/app:latest > /dev/null
+```
+
+- 這裡用 alpine 3.20 當舊版、3.21 當新版，名稱都是 `app:latest`
+
+**執行結果**
+
+```output
+docker.io/library/alpine:3.20
+docker.io/library/alpine:3.21
+```
+
+<!-- end run -->
+
+### 2. 上游換成新版後馬上拉取
+
+先拉取一次，讓 Nexus 記住舊版，再把上游換成新版，馬上重新拉取。上游就是 Nexus 去問的對象，這裡是假的 Docker Hub。
+
+<!-- run: nexus/verify/v17-latest-diy-lab.sh 2.2 -->
+
+```bash
+echo "換版前"
+docker run -q --rm --pull always \
+  127.0.0.1:18081/hub-1min/app:latest cat /etc/alpine-release
+docker run -q --rm --pull always \
+  127.0.0.1:18081/hub-1440min/app:latest cat /etc/alpine-release
+docker tag alpine:3.21 127.0.0.1:15000/app:latest
+docker push -q 127.0.0.1:15000/app:latest > /dev/null
+echo "換版後"
+docker run -q --rm --pull always \
+  127.0.0.1:18081/hub-1min/app:latest cat /etc/alpine-release
+docker run -q --rm --pull always \
+  127.0.0.1:18081/hub-1440min/app:latest cat /etc/alpine-release
+```
+
+- `--pull always`：每次都重新拉取，不直接用本機的 image
+- `cat /etc/alpine-release`：顯示拿到的是哪一版
+
+**執行結果**
+
+```output
+換版前
+3.20.10
+3.20.10
+換版後
+3.20.10
+3.20.10
+```
+
+<!-- end run -->
+
+「換版前」和「換版後」底下的兩個版本，依序來自 `hub-1min` 和 `hub-1440min`。
+
+**代表什麼**：上游已經換成 3.21，但兩個儲存庫都還是給 3.20。Nexus 用的是記住的答案，沒有去問上游。
+
+### 3. 確認上游已經是新版
+
+<!-- run: nexus/verify/v17-latest-diy-lab.sh 2.3 -->
+
+```bash
+docker run -q --rm --pull always \
+  127.0.0.1:15000/app:latest cat /etc/alpine-release
+```
+
+- `127.0.0.1:15000`：不經過 Nexus，直接問假的 Docker Hub
+
+**執行結果**
+
+```output
+3.21.10
+```
+
+<!-- end run -->
+
+**代表什麼**：上游確實換版了，上一步拿到舊版是因為 Nexus。
+
+### 4. 等 1 分鐘後直接執行
+
+<!-- run: nexus/verify/v17-latest-diy-lab.sh 2.4 -->
+
+```bash
+sleep 60
+docker run -q --rm \
+  127.0.0.1:18081/hub-1min/app:latest cat /etc/alpine-release
+```
+
+- `sleep 60`：等 60 秒，這段時間畫面不會動
+- 這次沒有 `--pull always`
+
+**執行結果**
+
+```output
+3.20.10
+```
+
+<!-- end run -->
+
+**代表什麼**：就算時間到了，`docker run` 發現本機已有 image，還是直接拿來用。要拿到新版，得先重新拉取。
+
+### 5. 重新拉取
+
+<!-- run: nexus/verify/v17-latest-diy-lab.sh 2.5 -->
+
+```bash
+docker run -q --rm --pull always \
+  127.0.0.1:18081/hub-1min/app:latest cat /etc/alpine-release
+docker run -q --rm --pull always \
+  127.0.0.1:18081/hub-1440min/app:latest cat /etc/alpine-release
+```
+
+**執行結果**
+
+```output
+3.21.10
+3.20.10
+```
+
+<!-- end run -->
+
+**代表什麼**：第一行的 `hub-1min` 過了 1 分鐘，重新問上游，拿到 3.21。第二行的 `hub-1440min` 還沒到 1440 分鐘，仍然是 3.20。兩者只差在 Maximum metadata age，所以決定多久更新的就是它。
+
+### 6. 清除 Nexus 記住的答案後拉取
+
+<!-- run: nexus/verify/v17-latest-diy-lab.sh 2.6 -->
+
+```bash
+curl -s -K nexus-login -w 'HTTP %{http_code}\n' -X POST \
+  $NEXUS/repositories/hub-1440min/invalidate-cache
+docker run -q --rm --pull always \
+  127.0.0.1:18081/hub-1440min/app:latest cat /etc/alpine-release
+```
+
+- `invalidate-cache`：和網頁上的 Invalidate cache 按鈕是同一個功能
+
+**執行結果**
+
+```output
+HTTP 204
+3.21.10
+```
+
+<!-- end run -->
+
+**代表什麼**：清除之後，`hub-1440min` 不用等 24 小時，馬上拿到 3.21。正式環境要這樣做時，照 [Nexus 維運](./operations.md#立即取得-docker-hub-的新版)的步驟在網頁上按。
+
+## 清理
+
+### 1. 移除測試用的 container 與網路
+
+<!-- run: nexus/verify/v17-latest-diy-lab.sh 3.1 -->
+
+```bash
+docker rm -f -v lab-hub lab-nexus
+docker network rm latest-lab
+```
+
+- `-v`：連同測試用 Nexus 的資料一起刪除
+
+**執行結果**
+
+```output
+lab-hub
+lab-nexus
+latest-lab
+```
+
+<!-- end run -->
+
+### 2. 刪除測試用的 image 與目錄
+
+<!-- run: nexus/verify/v17-latest-diy-lab.sh 3.2 -->
+
+```bash
+docker rmi 127.0.0.1:15000/app:latest \
+  127.0.0.1:18081/hub-1min/app:latest \
+  127.0.0.1:18081/hub-1440min/app:latest > /dev/null
+docker rmi alpine:3.20 alpine:3.21 registry:3 \
+  sonatype/nexus3:3.99.2 > /dev/null
+cd ~
+rm -rf ~/latest-lab
+```
+
+- 第二個 `docker rmi`：如果這些 image 你原本就在用，就不要刪
+
+**執行結果**：指令沒有輸出，全部成功結束。
+
+<!-- end run -->
+
+## 在正式環境觀察
+
+:::caution 範例值
+這一段的主機名稱、IP 是範例值，請換成你環境的實際值。
+:::
+
+### 1. 查看 Nexus 記住答案的時間
+
+📍 **執行位置**：瀏覽器
+
+先依[第 12 章](./12-allowlist.md)第 1 步登入 Nexus 並進入管理介面。只查看，不要修改：
+
+1. 左側選單 Repository 底下點 Repositories
+2. 點 dockerhub-proxy
+3. 往下捲到 Proxy 區塊，查看 Maximum metadata age，也就是圖中標示步驟15 的欄位
 
 ![dockerhub-proxy 的 Proxy 區塊](./img/nexus-10-3-d-proxy.png)
 
 *畫面：dockerhub-proxy 的 Proxy 區塊，取自第 10 章的建立過程*
 
-和更新時間有關的設定：
+目前是 1440 分鐘，所以最多可能晚 24 小時才拿到新版。
 
-- **Maximum metadata age：1440**（步驟15）。單位是分鐘。Nexus 對「`latest` 現在是哪一版」的答案，最多記住這麼久。
-- **Maximum component age：1440**（步驟14）。名稱很像，但實測不影響 tag 多久重新確認，見驗證一。
-- **Remote storage**：`https://registry-1.docker.io`（步驟11）。Nexus 上網問的就是這裡，也就是 Docker Hub。
+### 2. 登入 Harbor
 
-2026-12-22 從正式環境讀回的設定值：
+📍 **執行位置**：client，照 [Harbor 第 11 章](../harbor/11-client-pull.md)設定過的帳號
 
-```json
-{
-  "name": "dockerhub-proxy",
-  "type": "proxy",
-  "remoteUrl": "https://registry-1.docker.io",
-  "contentMaxAge": 1440,
-  "metadataMaxAge": 1440,
-  "negativeCache": {
-    "enabled": true,
-    "timeToLive": 1440
-  },
-  "routingRule": "dockerhub-allowlist"
-}
-```
-
-- `metadataMaxAge`：就是 Maximum metadata age。
-- `contentMaxAge`：就是 Maximum component age。
-- `negativeCache`：查無結果時，要不要記住「沒有這個東西」，以及記住幾分鐘。
-- `routingRule`：套用的白名單，見[第 12 章](./12-allowlist.md)。
-
-## 驗證一：哪一個設定決定 tag 多久更新
-
-**為什麼要測**：兩個設定都是 1440，從正式環境看不出是哪一個在作用。
-
-**怎麼測**：另外開一個測試用 Nexus，版本和正式環境相同，再架一個假的 Docker Hub，由我們決定什麼時候換版。在 Nexus 建立兩個 proxy，只差在這兩個設定：
-
-- `component-1min`：Maximum component age 是 1 分鐘，Maximum metadata age 是 1440 分鐘。
-- `metadata-1min`：Maximum component age 是 1440 分鐘，Maximum metadata age 是 1 分鐘。
-
-接著問兩個 proxy「`app:latest` 現在是哪一版」，問法和 Harbor 相同。上游從 v1 換成 v2，過 1 分鐘再問一次。
-
-**執行結果**
-
-```output
-11:24:53 上游發布 app:latest 內容 v1
-{"name":"metadata-1min","component":1440,"metadata":1,"notFound":1440}
-{"name":"component-1min","component":1,"metadata":1440,"notFound":1440}
-11:25:17 component 1 分鐘的回答 v1，metadata 1 分鐘的回答 v1
-PASS: both proxies answer v1
-11:25:18 上游發布 app:latest 內容 v2
-11:25:18 component 1 分鐘的回答 v1，metadata 1 分鐘的回答 v1
-PASS: within 1 minute both proxies still answer v1
-11:25:19 上游發布 app:new 內容 v1
-app:new 發布前 404 404，發布後 200 200
-PASS: a newly published tag is available immediately
-距離第一次詢問 66 秒
-11:26:23 component 1 分鐘的回答 v1，metadata 1 分鐘的回答 v2
-PASS: Maximum metadata age decides when a tag is checked again, Maximum component age does not
-```
-
-**怎麼判斷**：過了 1 分鐘，只有 `metadata-1min` 回答 v2，所以有作用的是 Maximum metadata age。
-
-同時測了另一個情況：`app:new` 還沒發布時先問一次，得到 404（查無此 tag）；發布後馬上再問，就查得到。所以上游剛發布的新 tag 不用等 24 小時。
-
-## 驗證二：正式環境 24 小時內會不會上網
-
-**怎麼測**：不改任何設定。在 Nexus 主機錄下所有送往外網的封包，再從 client 拉取 image，看 Nexus 有沒有連到 Docker Hub。
-
-錄封包的指令：
+<!-- run: nexus/verify/v18a-latest-client-pull.sh 1 -->
 
 ```bash
-sudo timeout 120 tcpdump -i any -nn -l -tt -A \
-  'tcp dst port 443 and not dst net 10.0.0.0/8 and not dst net 127.0.0.0/8'
+podman login --password-stdin -u 'robot$dockerhub+client-pull' \
+  harbor.example.internal < ~/harbor-client/robot-client-pull
 ```
 
-- `timeout 120`：錄 120 秒後自動停止。
-- `-i any`：錄所有網路介面。
-- `-nn`：IP 與連接埠都顯示數字，不換成名稱。
-- `-l`：每錄到一行就立刻輸出。
-- `-tt`：時間以秒數表示，方便和拉取的時間比對。
-- `-A`：顯示封包內容。HTTPS 連線一開始會寫出要連的主機名稱，從這裡認出 Docker Hub。
-- 引號內是條件：只錄連往 443 埠的封包，排除內部網路和本機。
+- robot 密碼檔由管理員交付，見 Harbor 手冊第 11 章第 3 步
 
-Harbor 有沒有問 Nexus，則看 Nexus 收到的請求紀錄，每一筆都有花費的毫秒數：
+**執行結果**
+
+```output
+Login Succeeded!
+```
+
+<!-- end run -->
+
+### 3. 拉取同一個 image 兩次
+
+📍 **執行位置**：和上一步相同
+
+<!-- run: nexus/verify/v18a-latest-client-pull.sh 2 -->
 
 ```bash
-podman exec nexus-nexus tail -n 300 /nexus-data/log/request.log
+podman pull -q harbor.example.internal/dockerhub/library/alpine:3.18
+podman pull -q harbor.example.internal/dockerhub/library/alpine:3.18
 ```
 
-**測試順序**
-
-1. 讓 Nexus 主動連一次 Docker Hub，確認量測工具抓得到。
-2. 15 秒內不拉任何 image，當作對照。
-3. 拉取三個「沒有可用答案」的 tag：`ubi10:10.3` 上次有人問是 1467 分鐘前，另外兩個從來沒問過。
-4. 馬上把這三個再拉一次，並加上 `alpine:latest` 和 `busybox:latest`。
-
-**執行結果：對照組與沒有可用答案的 tag**
-
-開頭五個 tag 後面的數字，是上次有人問 Nexus 到現在幾分鐘，`never` 代表從來沒問過。
-
-```output
-  registry-1.docker.io  3 個封包
-PASS: the packet capture sees connections to Docker Hub
-redhat/ubi10:10.3 1467
-library/alpine:3.17 never
-library/busybox:1.34.1 never
-library/alpine:latest 4
-library/busybox:latest 1
-PASS: 3 tags have no valid answer in Nexus, latest has one
-連到 Docker Hub：0 台主機
-PASS: no pull, no connection to Docker Hub
---- redhat/ubi10:10.3
-  已拉取 redhat/ubi10:10.3
-  10:50:22 Harbor 問 redhat/ubi10:10.3 Nexus 花了 3215 毫秒回答 200
-  Nexus 連到 Docker Hub：3 台主機
-  auth.docker.io  6 個封包
-  production.cloudfront.docker.com  3 個封包
-  registry-1.docker.io  15 個封包
---- library/alpine:3.17
-  已拉取 library/alpine:3.17
-  10:50:31 Harbor 問 library/alpine:3.17 Nexus 花了 2084 毫秒回答 200
-  Nexus 連到 Docker Hub：3 台主機
-  auth.docker.io  4 個封包
-  production.cloudfront.docker.com  2 個封包
-  registry-1.docker.io  12 個封包
---- library/busybox:1.34.1
-  已拉取 library/busybox:1.34.1
-  10:50:37 Harbor 問 library/busybox:1.34.1 Nexus 花了 2296 毫秒回答 200
-  Nexus 連到 Docker Hub：3 台主機
-  auth.docker.io  4 個封包
-  production.cloudfront.docker.com  2 個封包
-  registry-1.docker.io  12 個封包
-PASS: no valid answer: Nexus went online for all 3 tags
-```
-
-**執行結果：24 小時內再拉一次**
-
-```output
---- redhat/ubi10:10.3
-  已拉取 redhat/ubi10:10.3
-  10:50:45 Harbor 問 redhat/ubi10:10.3 Nexus 花了 11 毫秒回答 200
-  Nexus 連到 Docker Hub：0 台主機
---- library/alpine:3.17
-  已拉取 library/alpine:3.17
-  10:50:48 Harbor 問 library/alpine:3.17 Nexus 花了 10 毫秒回答 200
-  Nexus 連到 Docker Hub：0 台主機
---- library/busybox:1.34.1
-  已拉取 library/busybox:1.34.1
-  10:50:51 Harbor 問 library/busybox:1.34.1 Nexus 花了 10 毫秒回答 200
-  Nexus 連到 Docker Hub：0 台主機
---- library/alpine:latest
-  已拉取 library/alpine:latest
-  10:50:53 Harbor 問 library/alpine:latest Nexus 花了 9 毫秒回答 200
-  Nexus 連到 Docker Hub：0 台主機
---- library/busybox:latest
-  已拉取 library/busybox:latest
-  10:50:56 Harbor 問 library/busybox:latest Nexus 花了 10 毫秒回答 200
-  Nexus 連到 Docker Hub：0 台主機
-PASS: within 1440 minutes: Harbor asked every time, Nexus never went online, latest included
-```
-
-**怎麼判斷**：第一次拉取都連到 Docker Hub，花 2 到 3 秒。24 小時內再拉，Harbor 照樣每次問 Nexus，但 Nexus 約 10 毫秒就回答，連到 Docker Hub 的主機是 0 台。
-
-## 驗證三：上游換版後什麼時候拿得到
-
-**為什麼要另外測**：Docker Hub 什麼時候換版，我們無法控制。所以架一套完整的測試環境，自己決定什麼時候換版。
-
-```mermaid
-flowchart LR
-  client["Client<br/>docker pull"]
-  subgraph H["測試用 Harbor"]
-    p1["專案 proxy1min<br/>類型：Proxy Cache"]
-    p2["專案 proxy1440min<br/>類型：Proxy Cache"]
-  end
-  subgraph N["測試用 Nexus"]
-    n1["儲存庫 hub-1min<br/>記住 1 分鐘"]
-    n2["儲存庫 hub-1440min<br/>記住 1440 分鐘"]
-  end
-  hub[("假的<br/>Docker Hub")]
-  client --> p1 --> n1 --> hub
-  client --> p2 --> n2 --> hub
-```
-
-**名詞**
-
-- **假的 Docker Hub**：用官方的 `registry:3` image 架設，只有一個 `app:latest`，內容是一個寫著版本的檔案。
-- **hub-1min**：測試組。兩個時間設定都縮短成 1 分鐘，不用真的等 24 小時。
-- **hub-1440min**：對照組。設定和正式環境一樣是 1440 分鐘。
-
-**流程**
-
-1. 上游發布 v1，從兩個專案各拉一次。
-2. 上游換成 v2，馬上再各拉一次。
-3. 等超過 1 分鐘，再各拉一次。
-4. 在 `hub-1440min` 執行 Invalidate cache，再拉一次。
-5. 推送自己的 image 到一般專案 `library`，名稱和上游一樣，再拉一次。
-
-全部只開在測試主機本機，和正式環境分開，測完就移除。
+- `3.18`：要選 24 小時內沒有人拉過的版本，第一次才會上網問
 
 **執行結果**
 
 ```output
-10:56:34 已發布 127.0.0.1:15000/app:latest v1
-10:56:36 從 Harbor 專案 proxy1min 拉取 latest，拿到：v1
-10:56:39 從 Harbor 專案 proxy1440min 拉取 latest，拿到：v1
-上游被問了 2 次
-PASS: first pull asks upstream and gets v1
-10:56:39 已發布 127.0.0.1:15000/app:latest v2
-上游現在的 latest：v2
-10:56:42 從 Harbor 專案 proxy1min 拉取 latest，拿到：v1
-10:56:44 從 Harbor 專案 proxy1440min 拉取 latest，拿到：v1
-Harbor 問 Nexus 2 次，Nexus 問上游 0 次，距離第一次拉取 10 秒
-PASS: upstream already has v2, but within the time limit Harbor still serves v1
-10:57:44 距離第一次拉取 70 秒，這段時間上游被問了 0 次
-PASS: without a pull, Nexus never checks upstream by itself
-docker run 拿到：v1，Harbor 問 Nexus 0 次
-PASS: docker run reuses the local image without asking
-10:57:49 從 Harbor 專案 proxy1min 拉取 latest，拿到：v2
-10:57:52 從 Harbor 專案 proxy1440min 拉取 latest，拿到：v1
-1 分鐘的專案問上游 2 次；1440 分鐘的專案問上游 0 次
-PASS: expired project gets v2, the 1440-minute project still serves v1
-invalidate cache: HTTP 204
-10:57:54 從 Harbor 專案 proxy1440min 拉取 latest，拿到：v2
-問上游 2 次
-PASS: after Invalidate cache the next pull gets v2 immediately
-10:57:58 從 Harbor 專案 library 拉取 latest，拿到：own
-Harbor 問 Nexus 0 次，問上游 0 次
-PASS: images in a normal project are never compared with upstream
+802c91d5298192c0f3a08101aeb5f9ade2992e22c9e27fa8b88eab82602550d0
+802c91d5298192c0f3a08101aeb5f9ade2992e22c9e27fa8b88eab82602550d0
 ```
 
-**怎麼判斷**
+<!-- end run -->
 
-- 換版後 1 分鐘內，兩個專案都拿到舊的 v1，Nexus 問上游 0 次。
-- 等待的 1 分鐘內沒有人拉取，上游也被問 0 次，代表 Nexus 不會自己去找新版。
-- 超過 1 分鐘，1 分鐘的專案拿到 v2；1440 分鐘的專案還是 v1。兩者只差在時間設定。
-- Invalidate cache 之後，1440 分鐘的專案不用等，馬上拿到 v2。
-- 一般專案拿到的是自己推送的內容（`own`），完全沒有問上游。
+### 4. 查看 Nexus 回答花了多久
 
-## 驗證四：在正式環境按 Invalidate cache
+📍 **執行位置**：Nexus 主機 `10.0.0.72`，先執行 `sudo -iu nexus` 切換成 `nexus` 帳號
 
-**怎麼測**：照[維運頁的步驟](./operations.md#立即取得-docker-hub-的新版)在網頁上實際點選，比較按之前和按之後拉取 `alpine:latest`，Nexus 有沒有上網。量測方法和驗證二相同。
+<!-- run: nexus/verify/v18b-latest-request-log.sh 1 -->
+
+```bash
+podman exec nexus-nexus grep 'HEAD .*library/alpine/manifests/3.18 ' \
+  /nexus-data/log/request.log | tail -n 2
+```
+
+- `HEAD .../manifests/3.18`：Harbor 在問「`3.18` 現在是哪一版」
+- `tail -n 2`：只看最後兩筆，也就是剛才的兩次拉取
 
 **執行結果**
 
 ```output
-  已拉取 alpine:latest
-  11:14:53 Harbor 問 library/alpine:latest Nexus 花了 11 毫秒回答 200
-  Nexus 沒有連 Docker Hub
-PASS: before Invalidate cache, Nexus answers from memory
-done: 步驟3：按 Invalidate cache
-PASS: Invalidate cache clicked in the web UI
-  已拉取 alpine:latest
-  11:15:41 Harbor 問 library/alpine:latest Nexus 花了 1179 毫秒回答 200
-  auth.docker.io  2 個封包
-  registry-1.docker.io  5 個封包
-PASS: after Invalidate cache, Nexus asks Docker Hub again
-  podman run 已執行 alpine 3.25.1
-  Harbor 沒有問 Nexus
-  Nexus 沒有連 Docker Hub
-PASS: podman run reuses the local image without asking Harbor
+10.89.0.2 - harbor-pull [22/Dec/2026:05:55:47 +0000] "HEAD /repository/dockerhub-proxy/v2/library/alpine/manifests/3.18 HTTP/1.1" 200 - 0 1244 "harbor-registry-client" [qtp1065183472-39]
+10.89.0.2 - harbor-pull [22/Dec/2026:05:55:47 +0000] "HEAD /repository/dockerhub-proxy/v2/library/alpine/manifests/3.18 HTTP/1.1" 200 - 0 1 "harbor-registry-client" [qtp1065183472-39]
 ```
 
-**怎麼判斷**：按之前 11 毫秒就回答，沒有上網。按之後花了 1179 毫秒，重新連到 Docker Hub。最後執行 `podman run` 時，Harbor 沒有問 Nexus。Harbor 只要收到拉取就會問 Nexus，所以這代表 `podman run` 直接用了本機的 image。
+<!-- end run -->
 
-## 沒有驗證到的部分
+看 `200 - 0` 後面的數字，那是 Nexus 回答花的毫秒數：
 
-- **沒有在正式環境實際等到 Docker Hub 換版**。「最多晚 24 小時」是合併兩件事得到的：正式環境超過 1440 分鐘才上網，以及測試環境時間一到就拿到新版。
-- **正式環境只測了兩種時間點**：幾分鐘內重複拉取，以及超過 1440 分鐘。中間的時間點，例如第 23 小時，沒有逐一測。
-- **測試環境用 1 分鐘代替 1440 分鐘**。程式版本相同，只有時間設定不同。
+- **第一筆 1000 毫秒左右或更久**：Nexus 沒有可用的答案，上網問了 Docker Hub。
+- **第二筆不到 100 毫秒**：Nexus 用記住的答案，沒有上網。接下來 24 小時內再拉都是這樣。
+- **第一筆也不到 100 毫秒**：24 小時內有人拉過這個版本。把 `3.18` 換成別的版本，例如 `3.17`，從上一步重做。
 
-## 失敗過的嘗試
+紀錄裡的時間是 UTC，加 8 小時才是台灣時間。
 
-驗證二做了三次才成功，前兩次都是量測方法有錯，不是 Nexus 的行為不同：
+### 5. 登出 Harbor
 
-- **第一次**：用 Nexus 的 `outbound-request.log` 計算上網次數，但它沒有記下每一個對外請求，看起來像是從來沒上網。改成直接錄封包。
-- **第二次**：錄封包時少了 `-nn`，連接埠 443 被顯示成 `https`，程式認不得，永遠數到 0。
-- **第三次**：加上 `-nn`，並先確認量測工具抓得到連線，才開始測。
+📍 **執行位置**：和第 3 步相同
 
-## 存證檔案
+<!-- run: nexus/verify/v18a-latest-client-pull.sh 3 -->
 
-錄影和文字紀錄保存在內部的存證 repo，失敗的紀錄也保留：
+```bash
+podman logout harbor.example.internal
+```
 
-- 讀回正式設定：`nexus/evidence/20261222T032452Z/v15-max-age-production.txt`
-- 驗證一：`nexus/evidence/20261222T032452Z/v16-tag-age-setting.txt`
-- 驗證二：`harbor/evidence/20261222T024501Z/v12-latest-upstream-check-a3.txt`
-- 驗證三：`harbor/evidence/20261222T024501Z/v13b-latest-lab-update.txt`
-- 驗證四：`ui-shots/evidence/20261222T031450Z/nexus-refresh-gui.txt`
+**執行結果**
+
+```output
+Removed login credentials for harbor.example.internal
+```
+
+<!-- end run -->
+
+## 測試環境和正式環境的差別
+
+- 測試環境用 1 分鐘代替 1440 分鐘，不用真的等 24 小時。Nexus 版本相同。
+- 測試環境直接向 Nexus 拉取，沒有架 Harbor。正式環境的 Harbor 每次拉取都會問 Nexus，所以第 4 步看得到兩筆紀錄。
+- 沒有在正式環境等到 Docker Hub 真的換版，因為換版時間不是我們能決定的。

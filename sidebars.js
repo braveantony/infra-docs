@@ -44,6 +44,6 @@ module.exports = {
       doc('harbor/troubleshooting', 'Harbor'),
       doc('nexus/troubleshooting', 'Nexus Repository'),
     ], false),
-    group('驗證與檢查', ['checklists', 'verification', doc('nexus/verify-latest', 'latest 更新時間的驗證過程')], false),
+    group('驗證與檢查', ['checklists', 'verification', doc('nexus/verify-latest', '驗證 latest 多久更新')], false),
   ],
 };

@@ -112,6 +112,14 @@ sidebar_position: 40
   - 最近一次通過 2026-12-22，在 10.0.0.72 以 nexus 執行：`v15-max-age-production.sh`
 - 決定 tag 多久重新確認的是 Maximum metadata age，不是 Maximum component age
   - 最近一次通過 2026-12-22，在 10.0.0.71 以 ops 執行：`v16-tag-age-setting.sh`
+- 照文件網站的步驟，在測試環境看到上游換版後何時拿得到新版
+  - 最近一次通過 2026-12-22，在 10.0.0.71 以 root 執行：`v17-latest-diy-lab.sh`
+- 在正式環境的 client 連續拉取同一個 tag 兩次
+  - 最近一次通過 2026-12-22，在 10.0.0.3 以 ops 執行：`v18a-latest-client-pull.sh`
+- 正式環境第一次拉取時 Nexus 花時間上網問，第二次直接回答
+  - 最近一次通過 2026-12-22，在 10.0.0.72 以 nexus 執行：`v18b-latest-request-log.sh`
+- 把文件網站頁面上的指令原樣貼到互動式終端機，結果和頁面相同
+  - 最近一次通過 2026-12-22，在 10.0.0.71 以 ops 執行：`v19-latest-page-paste.sh`
 
 ### 準備與收尾
 

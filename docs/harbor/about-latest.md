@@ -82,6 +82,6 @@ flowchart LR
 
 固定版本也可能被發布者重新發布，內容和之前不同。實際例子見〈[關於白名單與 digest](../nexus/about-allowlist-digest.md#可以把-digest-也鎖死嗎)〉。
 
-## 怎麼證實的
+## 自己動手驗證
 
-這一頁的說法都實際測過：在正式環境錄下 Nexus 送往外網的封包，並在隔離的測試環境自己換版。做法、Nexus 上的設定、執行結果和沒有測到的部分，見〈[latest 更新時間的驗證過程](../nexus/verify-latest.md)〉。
+想親眼看到上面說的現象，照〈[驗證 latest 多久更新](../nexus/verify-latest.md)〉複製貼上指令：先在測試環境自己換版，再到正式環境比較兩次拉取花的時間。
